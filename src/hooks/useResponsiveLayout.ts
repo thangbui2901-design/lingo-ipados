@@ -40,8 +40,9 @@ export function useResponsiveLayout(): ResponsiveLayoutInfo {
     }
 
     const isTablet = width >= BREAKPOINTS.tablet;
-    const useSidebar = width >= BREAKPOINTS.desktop;
-    const sidebarWidth = width >= BREAKPOINTS.wide ? 236 : 216;
+    // Always use the floating notched BottomTabBar across iPhone & iPad (portrait + landscape)
+    const useSidebar = false;
+    const sidebarWidth = 0;
     const canSplitDetail = width >= BREAKPOINTS.splitDetail;
 
     const columns: 1 | 2 | 3 =

@@ -16,7 +16,11 @@ import Animated, {
 
 import { LingoIcon } from '@/components/icons';
 import { SegmentedControl } from '@/components/motion';
-import { ScreenContainer, useSpotlightSearch } from '@/components/navigation';
+import {
+  ScreenContainer,
+  useDictionary,
+  useSpotlightSearch,
+} from '@/components/navigation';
 import {
   BottomSheet,
   Card,
@@ -113,6 +117,7 @@ export default function VocabularyScreen() {
   const haptics = useAppHaptics();
   const { t } = useI18n();
   const { openSpotlight } = useSpotlightSearch();
+  const { openDictionary } = useDictionary();
   const {
     isReady,
     words,
@@ -456,6 +461,14 @@ export default function VocabularyScreen() {
             </View>
 
             <View style={styles.headerActions}>
+              <IconButton
+                icon="bookOpen"
+                variant="surface"
+                size="sm"
+                iconColor={colors.accentText}
+                onPress={() => openDictionary()}
+                accessibilityLabel={t('dictionary')}
+              />
               <IconButton
                 icon="search"
                 variant="surface"

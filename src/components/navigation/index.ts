@@ -3,6 +3,7 @@ export { NavigationItem, type NavigationItemProps } from './NavigationItem';
 export {
   ResponsiveShell,
   ScreenContainer,
+  useDictionary,
   useSpotlightSearch,
   type ResponsiveShellProps,
   type ScreenContainerProps,

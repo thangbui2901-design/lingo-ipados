@@ -34,6 +34,7 @@ import { FONT_FAMILIES, useTheme } from '@/theme';
 export interface SpotlightSearchModalProps {
   visible: boolean;
   onClose: () => void;
+  onLookupDictionary?: (query?: string) => void;
 }
 
 function AnimatedPreviewCard({
@@ -122,7 +123,13 @@ function AnimatedPreviewCard({
  * Elastic spring drop-in, silky animated exit (never snaps off abruptly),
  * sweeping warm top shimmer beam, animated search lens, and fluid dictionary preview.
  */
-function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
+function SpotlightBody({
+  onFinishClose,
+  onLookupDictionary,
+}: {
+  onFinishClose: () => void;
+  onLookupDictionary?: (query?: string) => void;
+}) {
   const router = useRouter();
   const { colors, typography, radius, isDark, setThemeMode } = useTheme();
   const insets = useSafeAreaInsets();
@@ -276,8 +283,16 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
     });
   };
 
-  const handleQuickAction = (action: 'review' | 'vocabulary' | 'progress' | 'theme') => {
+  const handleQuickAction = (
+    action: 'dictionary' | 'review' | 'vocabulary' | 'progress' | 'theme'
+  ) => {
     haptics.selection();
+    if (action === 'dictionary') {
+      animateClose(() => {
+        onLookupDictionary?.();
+      });
+      return;
+    }
     if (action === 'theme') {
       const next = isDark ? 'light' : 'dark';
       animateClose(() => {
@@ -288,6 +303,15 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
     }
     animateClose(() => {
       router.navigate(`/(main)/${action}`);
+    });
+  };
+
+  const handleLookupQueryInDictionary = () => {
+    if (!onLookupDictionary) return;
+    const term = query.trim();
+    haptics.selection();
+    animateClose(() => {
+      onLookupDictionary(term || undefined);
     });
   };
 
@@ -369,6 +393,11 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
+            onSubmitEditing={() => {
+              if (trimmed && onLookupDictionary) {
+                handleLookupQueryInDictionary();
+              }
+            }}
             style={[
               styles.spotlightInput,
               { color: colors.primaryText },
@@ -417,6 +446,41 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
               />
             )}
 
+            {trimmed.length > 0 && onLookupDictionary && (
+              <View style={styles.group}>
+                <Pressable
+                  onPress={handleLookupQueryInDictionary}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('lookupInDictionary')}: ${query.trim()}`}
+                  style={({ pressed }) => [
+                    styles.resultRow,
+                    {
+                      backgroundColor: pressed
+                        ? colors.softAccent
+                        : colors.surfaceSubtle,
+                      borderRadius: radius.md,
+                    },
+                  ]}
+                >
+                  <View style={[styles.rowIcon, { backgroundColor: colors.softAccent }]}>
+                    <LingoIcon name="bookOpen" size={16} color={colors.accentText} />
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text
+                      style={[
+                        typography.bodySmall,
+                        { color: colors.primaryText, fontWeight: '600' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {t('lookupInDictionary')}: “{query.trim()}”
+                    </Text>
+                  </View>
+                  <LingoIcon name="chevronRight" size={15} color={colors.accentText} />
+                </Pressable>
+              </View>
+            )}
+
             {!trimmed && (
               <View style={styles.group}>
                 <Text style={[styles.groupLabel, { color: colors.tertiaryText }]}>
@@ -424,8 +488,9 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
                 </Text>
                 {(
                   [
+                    { id: 'dictionary', icon: 'bookOpen', label: t('dictionary') },
                     { id: 'review', icon: 'layers', label: t('startFlashcards') },
-                    { id: 'vocabulary', icon: 'bookOpen', label: t('bookshelfTitle') },
+                    { id: 'vocabulary', icon: 'vocabulary', label: t('bookshelfTitle') },
                     { id: 'progress', icon: 'progress', label: t('progressTitle') },
                     {
                       id: 'theme',
@@ -592,6 +657,7 @@ function SpotlightBody({ onFinishClose }: { onFinishClose: () => void }) {
 export function SpotlightSearchModal({
   visible,
   onClose,
+  onLookupDictionary,
 }: SpotlightSearchModalProps) {
   if (!visible) return null;
 
@@ -603,7 +669,10 @@ export function SpotlightSearchModal({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <SpotlightBody onFinishClose={onClose} />
+      <SpotlightBody
+        onFinishClose={onClose}
+        onLookupDictionary={onLookupDictionary}
+      />
     </Modal>
   );
 }

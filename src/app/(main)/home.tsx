@@ -15,7 +15,11 @@ import {
   AudioWaveformBars,
   EditorialArtwork,
 } from '@/components/motion';
-import { ScreenContainer, useSpotlightSearch } from '@/components/navigation';
+import {
+  ScreenContainer,
+  useDictionary,
+  useSpotlightSearch,
+} from '@/components/navigation';
 import {
   BottomSheet,
   Button,
@@ -188,6 +192,7 @@ export default function HomeScreen() {
   const haptics = useAppHaptics();
   const { lang, t } = useI18n();
   const { openSpotlight } = useSpotlightSearch();
+  const { openDictionary } = useDictionary();
   const {
     isReady,
     words,
@@ -323,6 +328,15 @@ export default function HomeScreen() {
                 {currentStreakDays}{t('daysShort')}
               </Text>
             </Pressable>
+
+            <IconButton
+              icon="bookOpen"
+              variant="surface"
+              size="sm"
+              iconColor={colors.accentText}
+              onPress={() => openDictionary()}
+              accessibilityLabel={t('dictionary')}
+            />
 
             <IconButton
               icon="search"

@@ -13,6 +13,10 @@ export {
   ConfirmationDialog,
   type ConfirmationDialogProps,
 } from './ConfirmationDialog';
+export {
+  DictionaryModal,
+  type DictionaryModalProps,
+} from './DictionaryModal';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export {
   IconButton,

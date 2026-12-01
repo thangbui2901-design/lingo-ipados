@@ -19,7 +19,7 @@ import {
   ProgressBar,
 } from '@/components/ui';
 import type { EditorialWordRecord } from '@/data/editorialStarterData';
-import { useAppHaptics } from '@/hooks';
+import { useAppHaptics, useResponsiveLayout } from '@/hooks';
 import { speakEnglish } from '@/services/speech';
 import { FONT_FAMILIES, MOTION, useTheme } from '@/theme';
 import type { EnglishAccent, ReviewHistoryEntry, ReviewRating } from '@/types';
@@ -51,7 +51,13 @@ export function SwipeableFlashcardDeck({
   onCompleteDeck,
 }: SwipeableFlashcardDeckProps) {
   const { colors, typography, radius } = useTheme();
+  const { isTablet, height } = useResponsiveLayout();
   const haptics = useAppHaptics();
+
+  const isCompactPhone = !isTablet && height < 860;
+  const cardHeight = isTablet
+    ? 296
+    : Math.max(210, Math.min(252, Math.round(height * 0.29)));
 
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -102,6 +108,7 @@ export function SwipeableFlashcardDeck({
 
   const panGesture = Gesture.Pan()
     .activeOffsetX([-18, 18])
+    .failOffsetY([-10, 10])
     .onUpdate((event) => {
       translateX.set(event.translationX);
     })
@@ -148,11 +155,11 @@ export function SwipeableFlashcardDeck({
   if (!activeCard) return null;
 
   return (
-    <View style={styles.stack}>
+    <View style={[styles.stack, isCompactPhone && styles.stackCompact]}>
       <ProgressBar
         progress={(index + 1) / deck.length}
         height={6}
-        label={`Card ${index + 1} of ${deck.length} · Swipe left (Review) or right (I Know)`}
+        label={`Card ${index + 1} of ${deck.length}`}
         valueLabel={`${Math.round(((index + 1) / deck.length) * 100)}%`}
       />
 
@@ -198,9 +205,15 @@ export function SwipeableFlashcardDeck({
           <FlipFlashcard
             flipped={flipped}
             onToggleFlip={() => setFlipped((f) => !f)}
-            minHeight={296}
+            minHeight={cardHeight}
             front={
-              <Card style={styles.flashFace}>
+              <Card
+                variant="subtle"
+                style={[
+                  styles.flashFace,
+                  isCompactPhone && styles.flashFaceCompact,
+                ]}
+              >
                 <Text style={[typography.overline, { color: colors.accent }]}>
                   TAP TO FLIP · SWIPE TO RATE
                 </Text>
@@ -237,7 +250,13 @@ export function SwipeableFlashcardDeck({
               </Card>
             }
             back={
-              <Card variant="accentSoft" style={styles.flashFace}>
+              <Card
+                variant="accentSoft"
+                style={[
+                  styles.flashFace,
+                  isCompactPhone && styles.flashFaceCompact,
+                ]}
+              >
                 <Text style={[typography.overline, { color: colors.accentText }]}>
                   MEANING & CONTEXT
                 </Text>
@@ -250,26 +269,28 @@ export function SwipeableFlashcardDeck({
                   >
                     {activeCard.meaning}
                   </Text>
-                  <Text
-                    style={[
-                      typography.body,
-                      styles.flashDef,
-                      { color: colors.secondaryText },
-                    ]}
-                  >
-                    {activeCard.definition}
-                  </Text>
-                  {activeCard.example ? (
                     <Text
                       style={[
-                        typography.bodySmall,
-                        styles.flashQuote,
-                        { color: colors.primaryText },
+                        typography.body,
+                        styles.flashDef,
+                        { color: colors.secondaryText },
                       ]}
+                      numberOfLines={3}
                     >
-                      “{activeCard.example}”
+                      {activeCard.definition}
                     </Text>
-                  ) : null}
+                    {activeCard.example ? (
+                      <Text
+                        style={[
+                          typography.bodySmall,
+                          styles.flashQuote,
+                          { color: colors.primaryText },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        “{activeCard.example}”
+                      </Text>
+                    ) : null}
                 </View>
                 <View style={styles.synWrap}>
                   {activeCard.synonyms.slice(0, 3).map((syn) => (
@@ -375,6 +396,9 @@ const styles = StyleSheet.create({
   stack: {
     gap: 14,
   },
+  stackCompact: {
+    gap: 10,
+  },
   gestureWrap: {
     position: 'relative',
   },
@@ -394,10 +418,13 @@ const styles = StyleSheet.create({
   },
   flashFace: {
     flex: 1,
-    minHeight: 296,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 22,
+    paddingVertical: 20,
+  },
+  flashFaceCompact: {
+    paddingVertical: 14,
   },
   flashCenter: {
     alignItems: 'center',
@@ -436,7 +463,7 @@ const styles = StyleSheet.create({
   ratingCard: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 6,
     gap: 2,
   },
@@ -444,5 +471,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: 2,
+    paddingBottom: 4,
   },
 });

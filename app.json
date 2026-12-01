@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lingo",
     "slug": "lingo",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "lingo",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -63,7 +63,39 @@
         }
       ],
       "expo-sharing",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.lingo.personal.widgets",
+          "groupIdentifier": "group.com.lingo.personal",
+          "widgets": [
+            {
+              "name": "WordOfTheDayWidget",
+              "displayName": "Word of the Day",
+              "description": "See a vocabulary word with IPA, meaning, and example right on your Home Screen.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              }
+            },
+            {
+              "name": "DailyReviewWidget",
+              "displayName": "Daily Review & Streak",
+              "description": "Track words due for review, your daily study goal, and your learning streak.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

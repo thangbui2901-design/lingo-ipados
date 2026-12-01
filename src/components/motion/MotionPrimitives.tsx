@@ -575,7 +575,7 @@ export function FlipFlashcard({
       }}
       accessibilityRole="button"
       accessibilityLabel={flipped ? 'Show front of flashcard' : 'Flip flashcard to see meaning'}
-      style={[styles.flipWrapper, { minHeight }, style]}
+      style={[styles.flipWrapper, { height: minHeight }, style]}
     >
       <Animated.View
         style={[
@@ -589,7 +589,6 @@ export function FlipFlashcard({
       <Animated.View
         style={[
           styles.flipFace,
-          styles.flipFaceBack,
           { pointerEvents: flipped ? 'auto' : 'none' },
           backStyle,
         ]}
@@ -670,15 +669,11 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   flipFace: {
-    width: '100%',
-    height: '100%',
-    backfaceVisibility: 'hidden',
-  },
-  flipFaceBack: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
+    backfaceVisibility: 'hidden',
   },
 });

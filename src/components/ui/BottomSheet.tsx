@@ -76,7 +76,10 @@ export function BottomSheet({
     };
   });
 
-  const maxSheetHeight = Math.round(height * (isTablet ? 0.85 : 0.88));
+  const maxSheetHeight = isTablet
+    ? Math.round(height * 0.85)
+    : Math.min(Math.round(height * 0.92), Math.max(420, height - insets.top - 12));
+  const bottomInsetPad = isTablet ? 20 : Math.max(insets.bottom, 16) + 12;
 
   if (!visible) {
     return null;
@@ -128,7 +131,6 @@ export function BottomSheet({
                   borderTopLeftRadius: radius.xl,
                   borderTopRightRadius: radius.xl,
                   maxHeight: maxSheetHeight,
-                  paddingBottom: Math.max(insets.bottom, 16),
                 },
             {
               backgroundColor: colors.surface,
@@ -186,14 +188,18 @@ export function BottomSheet({
 
           {scrollable ? (
             <ScrollView
-              contentContainerStyle={styles.body}
+              style={styles.scrollView}
+              contentContainerStyle={[styles.body, { paddingBottom: bottomInsetPad }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
             >
               {children}
             </ScrollView>
           ) : (
-            <View style={styles.body}>{children}</View>
+            <View style={[styles.body, { paddingBottom: bottomInsetPad }]}>
+              {children}
+            </View>
           )}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -243,7 +249,12 @@ const styles = StyleSheet.create({
   subtitle: {
     marginTop: 4,
   },
+  scrollView: {
+    flexShrink: 1,
+    flexGrow: 0,
+  },
   body: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
 });

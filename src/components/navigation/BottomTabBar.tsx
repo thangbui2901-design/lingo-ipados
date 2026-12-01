@@ -30,7 +30,17 @@ export interface BottomTabBarProps {
   onSelectRoute: (item: MainNavItemConfig) => void;
 }
 
-const TAB_ITEMS = MAIN_NAV_ITEMS.filter((item) => item.showInBottomTabs);
+const BOTTOM_TAB_ORDER: readonly MainRouteKey[] = [
+  'vocabulary',
+  'review',
+  'home',
+  'progress',
+  'settings',
+];
+
+const TAB_ITEMS = BOTTOM_TAB_ORDER.map((key) =>
+  MAIN_NAV_ITEMS.find((item) => item.key === key && item.showInBottomTabs)
+).filter((item): item is MainNavItemConfig => item !== undefined);
 const TAB_COUNT = TAB_ITEMS.length;
 
 const BAR_HEIGHT = 64;

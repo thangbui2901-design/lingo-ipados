@@ -21,6 +21,7 @@ import {
   type UpdateWordInput,
 } from '@/database';
 import { useTheme } from '@/theme';
+import { syncHomeScreenWidgets } from '@/widgets/syncWidgets';
 import type {
   AppSettings,
   LearningStatus,
@@ -650,6 +651,34 @@ export function StudyStateProvider({ children }: { children: React.ReactNode }) 
       favoriteCount: favorites,
     };
   }, [words]);
+
+  // Keep iOS Home Screen Widgets synchronized whenever study data changes (no-op on Expo Go / Web)
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(() => {
+      syncHomeScreenWidgets({
+        words,
+        wordOfTheDay,
+        dueCount: reviewDueCount,
+        streakDays: currentStreakDays,
+        masteredCount,
+        todayMinutes: sessionMinutesStudied,
+        dailyGoalMinutes: settings.dailyGoal,
+        appLanguage: settings.appLanguage,
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [
+    currentStreakDays,
+    isReady,
+    masteredCount,
+    reviewDueCount,
+    sessionMinutesStudied,
+    settings.appLanguage,
+    settings.dailyGoal,
+    wordOfTheDay,
+    words,
+  ]);
 
   const value = useMemo<StudyStateContextValue>(
     () => ({

@@ -25,6 +25,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DictionaryModal } from '@/components/ui/DictionaryModal';
 import { SpotlightSearchModal } from '@/components/ui/SpotlightSearchModal';
 import { useResponsiveLayout } from '@/hooks';
 import { MOTION, useTheme } from '@/theme';
@@ -40,7 +41,7 @@ export interface ResponsiveShellProps {
   children: React.ReactNode;
 }
 
-const ROUTE_INDEX: Record<MainRouteKey, number> = {
+const SIDEBAR_ROUTE_INDEX: Record<MainRouteKey, number> = {
   home: 0,
   vocabulary: 1,
   review: 2,
@@ -48,19 +49,34 @@ const ROUTE_INDEX: Record<MainRouteKey, number> = {
   settings: 4,
 };
 
+const BOTTOM_TAB_ROUTE_INDEX: Record<MainRouteKey, number> = {
+  vocabulary: 0,
+  review: 1,
+  home: 2,
+  progress: 3,
+  settings: 4,
+};
+
 interface ShellContextValue {
   getDirection: () => 1 | -1;
   openSpotlight: () => void;
+  openDictionary: (initialQuery?: string) => void;
 }
 
 const ShellContext = createContext<ShellContextValue>({
   getDirection: () => 1,
   openSpotlight: () => undefined,
+  openDictionary: () => undefined,
 });
 
 export function useSpotlightSearch() {
   const { openSpotlight } = useContext(ShellContext);
   return { openSpotlight };
+}
+
+export function useDictionary() {
+  const { openDictionary } = useContext(ShellContext);
+  return { openDictionary };
 }
 
 function resolveActiveRoute(pathname: string): MainRouteKey {
@@ -84,6 +100,10 @@ export function ResponsiveShell({ children }: ResponsiveShellProps) {
   } | null>(null);
   const directionRef = useRef<1 | -1>(1);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [dictionaryState, setDictionaryState] = useState<{
+    open: boolean;
+    query?: string;
+  }>({ open: false });
 
   // Support Cmd+K / Ctrl+K Spotlight shortcut on Web & iPad hardware keyboard
   useEffect(() => {
@@ -108,15 +128,16 @@ export function ResponsiveShell({ children }: ResponsiveShellProps) {
   const handleSelectRoute = useCallback(
     (item: MainNavItemConfig) => {
       if (item.key === activeRoute) return;
-      const fromIdx = ROUTE_INDEX[activeRoute] ?? 0;
-      const toIdx = ROUTE_INDEX[item.key] ?? 0;
+      const routeMap = useSidebar ? SIDEBAR_ROUTE_INDEX : BOTTOM_TAB_ROUTE_INDEX;
+      const fromIdx = routeMap[activeRoute] ?? 0;
+      const toIdx = routeMap[item.key] ?? 0;
       directionRef.current = toIdx >= fromIdx ? 1 : -1;
       setPendingNav({ fromPathname: pathname, target: item.key });
       startTransition(() => {
         router.navigate(item.href);
       });
     },
-    [activeRoute, pathname, router]
+    [activeRoute, pathname, router, useSidebar]
   );
 
   const getDirection = useCallback(() => directionRef.current, []);
@@ -129,9 +150,17 @@ export function ResponsiveShell({ children }: ResponsiveShellProps) {
     setSpotlightOpen(false);
   }, []);
 
+  const openDictionary = useCallback((initialQuery?: string) => {
+    setDictionaryState({ open: true, query: initialQuery });
+  }, []);
+
+  const closeDictionary = useCallback(() => {
+    setDictionaryState({ open: false });
+  }, []);
+
   const shellCtx = useMemo<ShellContextValue>(
-    () => ({ getDirection, openSpotlight }),
-    [getDirection, openSpotlight]
+    () => ({ getDirection, openSpotlight, openDictionary }),
+    [getDirection, openDictionary, openSpotlight]
   );
 
   return (
@@ -165,6 +194,13 @@ export function ResponsiveShell({ children }: ResponsiveShellProps) {
         <SpotlightSearchModal
           visible={spotlightOpen}
           onClose={closeSpotlight}
+          onLookupDictionary={openDictionary}
+        />
+
+        <DictionaryModal
+          visible={dictionaryState.open}
+          initialQuery={dictionaryState.query}
+          onClose={closeDictionary}
         />
       </View>
     </ShellContext.Provider>
