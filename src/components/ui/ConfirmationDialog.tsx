@@ -71,6 +71,13 @@ export function ConfirmationDialog({
       transparent
       animationType="none"
       statusBarTranslucent
+      supportedOrientations={[
+        'portrait',
+        'portrait-upside-down',
+        'landscape',
+        'landscape-left',
+        'landscape-right',
+      ]}
       onRequestClose={onCancel}
     >
       <View style={styles.backdrop}>

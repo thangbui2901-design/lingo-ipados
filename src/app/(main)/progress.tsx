@@ -20,7 +20,7 @@ type RangeValue = '7d' | '30d' | 'all';
 type ChartTab = 'time' | 'growth';
 
 export default function ProgressScreen() {
-  const { colors, typography } = useTheme();
+  const { colors, typography, isDark } = useTheme();
   const { isTablet } = useResponsiveLayout();
   const { t } = useI18n();
   const {
@@ -168,6 +168,56 @@ export default function ProgressScreen() {
       })
       .filter((entry) => entry.total > 0);
   }, [categories, words]);
+
+  // 12-week (84-day) Editorial Terracotta Study Consistency Heatmap
+  const heatmapWeeks = useMemo(() => {
+    const activityByDay = new Map<string, number>();
+    const toKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+
+    for (const s of studySessions) {
+      const d = new Date(s.createdAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = toKey(d);
+      activityByDay.set(key, (activityByDay.get(key) ?? 0) + Math.max(1, Math.round(s.duration / 60)));
+    }
+    for (const r of reviewHistory) {
+      const d = new Date(r.reviewDate);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = toKey(d);
+      activityByDay.set(key, (activityByDay.get(key) ?? 0) + 1);
+    }
+
+    const totalDays = 12 * 7;
+    const today = new Date(referenceNowMs);
+    today.setHours(0, 0, 0, 0);
+    const weeks: { key: string; level: 0 | 1 | 2 | 3 | 4 }[][] = [];
+    for (let w = 0; w < 12; w += 1) {
+      const col: { key: string; level: 0 | 1 | 2 | 3 | 4 }[] = [];
+      for (let d = 0; d < 7; d += 1) {
+        const offsetFromEnd = totalDays - 1 - (w * 7 + d);
+        const dt = new Date(today);
+        dt.setDate(today.getDate() - offsetFromEnd);
+        const key = toKey(dt);
+        const score = activityByDay.get(key) ?? 0;
+        const level: 0 | 1 | 2 | 3 | 4 =
+          score === 0 ? 0 : score < 5 ? 1 : score < 12 ? 2 : score < 22 ? 3 : 4;
+        col.push({ key, level });
+      }
+      weeks.push(col);
+    }
+    return weeks;
+  }, [referenceNowMs, reviewHistory, studySessions]);
+
+  const heatmapSwatches = useMemo(
+    () =>
+      isDark
+        ? ['#2E2925', '#4D3321', '#7A4929', '#B66A36', '#EC9A5E']
+        : ['#EFEAE1', '#F6DFC9', '#F0BE90', '#EA9E5E', '#D87532'],
+    [isDark]
+  );
 
   if (!isReady) {
     return (
@@ -385,6 +435,49 @@ export default function ProgressScreen() {
               </Svg>
             )}
           </View>
+
+          {/* Subtle 12-Week Editorial Activity Heatmap */}
+          <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+          <View style={styles.heatmapHeader}>
+            <View>
+              <Text style={[typography.bodySmall, { color: colors.primaryText, fontWeight: '700' }]}>
+                {t('heatmapTitle')}
+              </Text>
+              <Text style={[typography.caption, { color: colors.tertiaryText }]}>
+                {t('heatmapSubtitle')}
+              </Text>
+            </View>
+            <View style={styles.heatmapLegend}>
+              <Text style={[typography.caption, { color: colors.tertiaryText }]}>
+                {t('heatmapLess')}
+              </Text>
+              {heatmapSwatches.map((hex, i) => (
+                <View
+                  key={i}
+                  style={[styles.heatmapLegendDot, { backgroundColor: hex }]}
+                />
+              ))}
+              <Text style={[typography.caption, { color: colors.tertiaryText }]}>
+                {t('heatmapMore')}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.heatmapGrid}>
+            {heatmapWeeks.map((weekCol, wIdx) => (
+              <View key={wIdx} style={styles.heatmapCol}>
+                {weekCol.map((cell) => (
+                  <View
+                    key={cell.key}
+                    style={[
+                      styles.heatmapCell,
+                      { backgroundColor: heatmapSwatches[cell.level] },
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
         </Card>
 
         {/* Surface 2: Single Unified Mastery Distribution & Books Breakdown */}
@@ -576,5 +669,36 @@ const styles = StyleSheet.create({
   },
   breakdownList: {
     gap: 12,
+  },
+  heatmapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12,
+  },
+  heatmapLegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  heatmapLegendDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 2.5,
+  },
+  heatmapGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  heatmapCol: {
+    flex: 1,
+    gap: 5,
+  },
+  heatmapCell: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 3.5,
   },
 });

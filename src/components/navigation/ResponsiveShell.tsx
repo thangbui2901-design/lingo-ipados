@@ -50,9 +50,9 @@ const SIDEBAR_ROUTE_INDEX: Record<MainRouteKey, number> = {
 };
 
 const BOTTOM_TAB_ROUTE_INDEX: Record<MainRouteKey, number> = {
-  vocabulary: 0,
-  review: 1,
-  home: 2,
+  home: 0,
+  vocabulary: 1,
+  review: 2,
   progress: 3,
   settings: 4,
 };
@@ -263,7 +263,7 @@ export function ScreenContainer({
   const topPad = Math.max(insets.top, 16) + (useSidebar ? 12 : 8);
   const bottomPad = useSidebar
     ? Math.max(insets.bottom, 28)
-    : Math.max(insets.bottom, 12) + 106;
+    : Math.max(insets.bottom, 12) + 84;
   const rightPad = Math.max(insets.right, horizontalPadding);
   const leftPad = useSidebar
     ? horizontalPadding

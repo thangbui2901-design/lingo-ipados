@@ -1,9 +1,34 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { BottomSheet, Button, CategoryChip, PrimaryButton } from '@/components/ui';
+import { LingoIcon } from '@/components/icons';
+import {
+  BottomSheet,
+  Button,
+  CategoryChip,
+  IconButton,
+  PrimaryButton,
+} from '@/components/ui';
+import { useStudyState } from '@/context';
 import type { EditorialWordRecord } from '@/data/editorialStarterData';
+import { useAppHaptics } from '@/hooks';
+import { useI18n } from '@/i18n';
+import {
+  fetchWordAutocompleteSuggestions,
+  lookupDictionaryWord,
+  normalizePartOfSpeechForSave,
+  type DictionaryEntry,
+  type DictionaryMeaningGroup,
+} from '@/services/dictionaryService';
 import { pickAndPersistAudioFile } from '@/services/mediaStorage';
+import { speakEnglish } from '@/services/speech';
 import { useTheme } from '@/theme';
 import type { ProficiencyLevel, VocabularyCategory } from '@/types';
 
@@ -56,6 +81,9 @@ function WordFormBody({
   onSubmit,
 }: Omit<WordFormSheetProps, 'visible'>) {
   const { colors, typography, radius } = useTheme();
+  const haptics = useAppHaptics();
+  const { t } = useI18n();
+  const { words, settings } = useStudyState();
 
   const [word, setWord] = useState(editingWord?.word ?? '');
   const [phonetic, setPhonetic] = useState(editingWord?.phonetic ?? '');
@@ -93,6 +121,157 @@ function WordFormBody({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Smart Auto-fill & Prefix Autocomplete states
+  const [autoFilling, setAutoFilling] = useState(false);
+  const [autoFillNotice, setAutoFillNotice] = useState<{
+    kind: 'success' | 'warn';
+    text: string;
+  } | null>(null);
+  const [fetchedEntry, setFetchedEntry] = useState<DictionaryEntry | null>(null);
+  const [selectedMeaningIdx, setSelectedMeaningIdx] = useState(0);
+  const [isTypingWord, setIsTypingWord] = useState(false);
+  const [suggestState, setSuggestState] = useState<{
+    prefix: string;
+    items: string[];
+  }>({ prefix: '', items: [] });
+
+  const abortRef = useRef<AbortController | null>(null);
+  const wordsRef = useRef(words);
+  useEffect(() => {
+    wordsRef.current = words;
+  }, [words]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  // Debounced live English autocomplete suggestions while typing word
+  useEffect(() => {
+    const trimmed = word.trim().toLowerCase();
+    if (!isTypingWord || trimmed.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchWordAutocompleteSuggestions(trimmed, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) {
+            setSuggestState({ prefix: trimmed, items });
+          }
+        })
+        .catch(() => undefined);
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isTypingWord, word]);
+
+  const wordSuggestions = useMemo(() => {
+    const q = word.trim().toLowerCase();
+    if (!isTypingWord || q.length < 2) return [];
+    if (
+      !suggestState.prefix ||
+      (suggestState.prefix !== q && !q.startsWith(suggestState.prefix))
+    ) {
+      return [];
+    }
+    return suggestState.items
+      .filter((item) => item.toLowerCase().startsWith(q) && item.toLowerCase() !== q)
+      .slice(0, 5);
+  }, [isTypingWord, suggestState, word]);
+
+  const applyMeaningGroup = useCallback(
+    (entry: DictionaryEntry, groupIdx: number) => {
+      const group: DictionaryMeaningGroup | undefined =
+        entry.meanings[groupIdx] ?? entry.meanings[0];
+      if (!group) return;
+
+      const bestDef =
+        group.definitions.find((d) => Boolean(d.example)) ?? group.definitions[0];
+      const mergedSynonyms =
+        group.synonyms.length > 0 ? group.synonyms : entry.synonyms;
+      const mergedAntonyms =
+        group.antonyms.length > 0 ? group.antonyms : entry.antonyms;
+
+      setSelectedMeaningIdx(groupIdx);
+      setPos(normalizePartOfSpeechForSave(group.partOfSpeech));
+      if (bestDef?.definition) {
+        setDefinition(bestDef.definition);
+      }
+      if (bestDef?.example) {
+        setExample(bestDef.example);
+      }
+      if (mergedSynonyms.length > 0) {
+        setSynonymsText(mergedSynonyms.slice(0, 6).join(', '));
+      }
+      if (mergedAntonyms.length > 0) {
+        setAntonymsText(mergedAntonyms.slice(0, 6).join(', '));
+      }
+    },
+    []
+  );
+
+  const handleAutoFill = useCallback(
+    async (overrideTerm?: string) => {
+      const target = (overrideTerm ?? word).trim();
+      if (!target || autoFilling) return;
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setWord(target);
+      setIsTypingWord(false);
+      setAutoFilling(true);
+      setAutoFillNotice(null);
+      setError(null);
+
+      const res = await lookupDictionaryWord(target, wordsRef.current, {
+        forceOnline: true,
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+      setAutoFilling(false);
+
+      if (!res.ok || !res.entry) {
+        setFetchedEntry(null);
+        haptics.warning();
+        setAutoFillNotice({
+          kind: 'warn',
+          text:
+            res.errorKind === 'offline'
+              ? t('autoFillOffline')
+              : t('autoFillNotFound'),
+        });
+        return;
+      }
+
+      const entry = res.entry;
+      haptics.success();
+      setFetchedEntry(entry);
+      setWord(entry.word);
+      if (entry.phonetic) setPhonetic(entry.phonetic);
+      if (entry.vietnameseMeaning) setMeaning(entry.vietnameseMeaning);
+
+      // Prefer the first meaning group that has an example sentence
+      const preferredIdx = Math.max(
+        0,
+        entry.meanings.findIndex((g) => g.definitions.some((d) => Boolean(d.example)))
+      );
+      applyMeaningGroup(entry, preferredIdx);
+
+      setAutoFillNotice({
+        kind: 'success',
+        text: `${t('autoFillSuccess')} ✓`,
+      });
+    },
+    [applyMeaningGroup, autoFilling, haptics, t, word]
+  );
 
   const handlePickAudio = async () => {
     const picked = await pickAndPersistAudioFile('pronunciation');
@@ -160,21 +339,158 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          English Word *
+          {t('formEnglishWord')}
         </Text>
-        <TextInput
-          value={word}
-          onChangeText={setWord}
-          placeholder="e.g. lucid"
-          placeholderTextColor={colors.tertiaryText}
-          style={inputStyle}
-        />
+        <View style={styles.wordInputRow}>
+          <TextInput
+            value={word}
+            onChangeText={(txt) => {
+              setWord(txt);
+              setIsTypingWord(txt.trim().length >= 2);
+              setAutoFillNotice(null);
+            }}
+            onSubmitEditing={() => {
+              if (word.trim()) {
+                handleAutoFill().catch(() => undefined);
+              }
+            }}
+            placeholder="e.g. lucid"
+            placeholderTextColor={colors.tertiaryText}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            style={[inputStyle, styles.flex1]}
+          />
+          {word.trim().length > 0 && (
+            <IconButton
+              icon="volume"
+              variant="subtle"
+              size="sm"
+              onPress={() =>
+                speakEnglish(word.trim(), {
+                  accent: settings.pronunciationAccent,
+                })
+              }
+              accessibilityLabel={`Pronounce ${word.trim()}`}
+            />
+          )}
+          <Button
+            label={autoFilling ? t('autoFilling') : t('autoFill')}
+            variant="accent"
+            size="sm"
+            leftIcon="bookOpen"
+            loading={autoFilling}
+            disabled={!word.trim() || autoFilling}
+            onPress={() => {
+              handleAutoFill().catch(() => undefined);
+            }}
+          />
+        </View>
+
+        {/* Live Prefix Autocomplete Chips — Tap 1x to Fill & Auto-fill */}
+        {wordSuggestions.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.suggestChipsRow}
+            keyboardShouldPersistTaps="handled"
+          >
+            {wordSuggestions.map((item) => (
+              <Pressable
+                key={item}
+                onPress={() => {
+                  haptics.selection();
+                  handleAutoFill(item).catch(() => undefined);
+                }}
+                style={({ pressed }) => [
+                  styles.suggestChip,
+                  {
+                    backgroundColor: pressed
+                      ? colors.softAccent
+                      : colors.surfaceSubtle,
+                    borderRadius: radius.pill,
+                  },
+                ]}
+              >
+                <LingoIcon name="search" size={12} color={colors.accent} />
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: colors.primaryText, fontWeight: '600' },
+                  ]}
+                >
+                  {item}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
+        {/* Auto-fill Feedback Banner */}
+        {autoFillNotice && (
+          <View
+            style={[
+              styles.autoFillBanner,
+              {
+                backgroundColor:
+                  autoFillNotice.kind === 'success'
+                    ? colors.softSuccess
+                    : colors.softAccent,
+                borderRadius: radius.md,
+              },
+            ]}
+          >
+            <LingoIcon
+              name={autoFillNotice.kind === 'success' ? 'check' : 'info'}
+              size={14}
+              color={
+                autoFillNotice.kind === 'success'
+                  ? colors.success
+                  : colors.accentText
+              }
+            />
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color:
+                    autoFillNotice.kind === 'success'
+                      ? colors.success
+                      : colors.accentText,
+                  fontWeight: '600',
+                  flex: 1,
+                },
+              ]}
+            >
+              {autoFillNotice.text}
+            </Text>
+          </View>
+        )}
+
+        {/* Quick Part-of-Speech Switcher when dictionary returned multiple meanings */}
+        {fetchedEntry && fetchedEntry.meanings.length > 1 && (
+          <View style={styles.posSwitcherRow}>
+            <Text style={[typography.caption, { color: colors.tertiaryText }]}>
+              {t('autoFillChoosePos')}
+            </Text>
+            <View style={styles.chipWrap}>
+              {fetchedEntry.meanings.map((m, idx) => (
+                <CategoryChip
+                  key={`${m.partOfSpeech}-${idx}`}
+                  label={m.partOfSpeech}
+                  selected={selectedMeaningIdx === idx}
+                  onPress={() => applyMeaningGroup(fetchedEntry, idx)}
+                />
+              ))}
+            </View>
+          </View>
+        )}
       </View>
 
       <View style={styles.rowTwo}>
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Phonetic (IPA)
+            {t('formPhonetic')}
           </Text>
           <TextInput
             value={phonetic}
@@ -187,7 +503,7 @@ function WordFormBody({
 
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Part of Speech
+            {t('formPartOfSpeech')}
           </Text>
           <TextInput
             value={pos}
@@ -201,7 +517,7 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Vietnamese Meaning *
+          {t('formVietnameseMeaning')}
         </Text>
         <TextInput
           value={meaning}
@@ -214,7 +530,7 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          English Definition
+          {t('formEnglishDefinition')}
         </Text>
         <TextInput
           value={definition}
@@ -227,7 +543,7 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Example Sentence
+          {t('formExampleSentence')}
         </Text>
         <TextInput
           value={example}
@@ -242,7 +558,7 @@ function WordFormBody({
       <View style={styles.rowTwo}>
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Synonyms (comma-separated)
+            {t('formSynonyms')}
           </Text>
           <TextInput
             value={synonymsText}
@@ -255,7 +571,7 @@ function WordFormBody({
 
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Antonyms
+            {t('formAntonyms')}
           </Text>
           <TextInput
             value={antonymsText}
@@ -270,7 +586,7 @@ function WordFormBody({
       <View style={styles.rowTwo}>
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Word Family
+            {t('formWordFamily')}
           </Text>
           <TextInput
             value={wordFamilyText}
@@ -283,7 +599,7 @@ function WordFormBody({
 
         <View style={[styles.fieldGroup, styles.flex1]}>
           <Text style={[typography.caption, { color: colors.secondaryText }]}>
-            Collocations
+            {t('formCollocations')}
           </Text>
           <TextInput
             value={collocationsText}
@@ -297,7 +613,7 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Category
+          {t('formCategory')}
         </Text>
         <View style={styles.chipWrap}>
           {categories.map((cat) => (
@@ -313,7 +629,7 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Level
+          {t('formLevel')}
         </Text>
         <View style={styles.chipWrap}>
           {LEVELS.map((lvl) => (
@@ -329,11 +645,11 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Pronunciation Audio (Optional MP3 / M4A / WAV / AAC)
+          {t('formAudioOptional')}
         </Text>
         <View style={styles.audioRow}>
           <Button
-            label={audioUri ? 'Replace Audio' : 'Attach Audio File'}
+            label={audioUri ? t('formReplaceAudio') : t('formAttachAudio')}
             variant="secondary"
             size="sm"
             leftIcon="fileAudio"
@@ -341,7 +657,7 @@ function WordFormBody({
           />
           {audioUri && (
             <Button
-              label="Remove"
+              label={t('formRemove')}
               variant="ghost"
               size="sm"
               onPress={() => {
@@ -360,12 +676,12 @@ function WordFormBody({
 
       <View style={styles.fieldGroup}>
         <Text style={[typography.caption, { color: colors.secondaryText }]}>
-          Personal Notes
+          {t('formPersonalNotes')}
         </Text>
         <TextInput
           value={notes}
           onChangeText={setNotes}
-          placeholder="Memory cues or personal context..."
+          placeholder={t('notePlaceholder')}
           placeholderTextColor={colors.tertiaryText}
           multiline
           style={[inputStyle, styles.multilineInput]}
@@ -373,7 +689,7 @@ function WordFormBody({
       </View>
 
       <PrimaryButton
-        label={editingWord ? 'Save Changes' : 'Save to Vocabulary'}
+        label={editingWord ? t('formSaveChanges') : t('formSaveToVocab')}
         fullWidth
         loading={saving}
         onPress={handleSave}
@@ -390,14 +706,15 @@ export function WordFormSheet({
   onClose,
   onSubmit,
 }: WordFormSheetProps) {
+  const { t } = useI18n();
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={editingWord ? `Edit "${editingWord.word}"` : 'Add Word'}
+      title={editingWord ? `${t('edit')} "${editingWord.word}"` : t('addWord')}
       subtitle={
         defaultCategoryName && !editingWord
-          ? `Book: ${defaultCategoryName}`
+          ? `${t('formBookPrefix')}: ${defaultCategoryName}`
           : undefined
       }
       maxWidth={620}
@@ -430,6 +747,34 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     gap: 6,
+  },
+  wordInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  suggestChipsRow: {
+    gap: 6,
+    paddingTop: 4,
+  },
+  suggestChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    gap: 5,
+  },
+  autoFillBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 7,
+    marginTop: 2,
+  },
+  posSwitcherRow: {
+    gap: 6,
+    marginTop: 2,
   },
   rowTwo: {
     flexDirection: 'row',

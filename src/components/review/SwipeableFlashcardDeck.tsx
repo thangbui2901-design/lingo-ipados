@@ -20,19 +20,21 @@ import {
 } from '@/components/ui';
 import type { EditorialWordRecord } from '@/data/editorialStarterData';
 import { useAppHaptics, useResponsiveLayout } from '@/hooks';
+import { useI18n, type TranslationKey } from '@/i18n';
 import { speakEnglish } from '@/services/speech';
 import { FONT_FAMILIES, MOTION, useTheme } from '@/theme';
 import type { EnglishAccent, ReviewHistoryEntry, ReviewRating } from '@/types';
 
 const RATING_ACTIONS: {
   rating: ReviewRating;
-  label: string;
-  sublabel: string;
+  labelKey: TranslationKey;
+  sublabelKey?: TranslationKey;
+  sublabelText?: string;
 }[] = [
-  { rating: 'again', label: 'Again', sublabel: 'Soon' },
-  { rating: 'hard', label: 'Hard', sublabel: '1d' },
-  { rating: 'good', label: 'Good', sublabel: '3d' },
-  { rating: 'easy', label: 'Easy', sublabel: '7d' },
+  { rating: 'again', labelKey: 'fcAgain', sublabelKey: 'fcSoon' },
+  { rating: 'hard', labelKey: 'fcHard', sublabelText: '1d' },
+  { rating: 'good', labelKey: 'fcGood', sublabelText: '3d' },
+  { rating: 'easy', labelKey: 'fcEasy', sublabelText: '7d' },
 ];
 
 export interface SwipeableFlashcardDeckProps {
@@ -53,6 +55,7 @@ export function SwipeableFlashcardDeck({
   const { colors, typography, radius } = useTheme();
   const { isTablet, height } = useResponsiveLayout();
   const haptics = useAppHaptics();
+  const { t } = useI18n();
 
   const isCompactPhone = !isTablet && height < 860;
   const cardHeight = isTablet
@@ -159,7 +162,7 @@ export function SwipeableFlashcardDeck({
       <ProgressBar
         progress={(index + 1) / deck.length}
         height={6}
-        label={`Card ${index + 1} of ${deck.length}`}
+        label={`${t('fcCardLabel')} ${index + 1} ${t('fcOf')} ${deck.length}`}
         valueLabel={`${Math.round(((index + 1) / deck.length) * 100)}%`}
       />
 
@@ -180,7 +183,7 @@ export function SwipeableFlashcardDeck({
             ]}
           >
             <Text style={[typography.caption, { color: colors.success }]}>
-              I KNOW ✓
+              {t('fcIKnow').toUpperCase()} ✓
             </Text>
           </Animated.View>
 
@@ -198,7 +201,7 @@ export function SwipeableFlashcardDeck({
             ]}
           >
             <Text style={[typography.caption, { color: colors.error }]}>
-              NEED REVIEW
+              {t('fcNeedReview').toUpperCase()}
             </Text>
           </Animated.View>
 
@@ -215,7 +218,7 @@ export function SwipeableFlashcardDeck({
                 ]}
               >
                 <Text style={[typography.overline, { color: colors.accent }]}>
-                  TAP TO FLIP · SWIPE TO RATE
+                  {t('fcTapToFlip')}
                 </Text>
                 <View style={styles.flashCenter}>
                   <Text
@@ -258,7 +261,7 @@ export function SwipeableFlashcardDeck({
                 ]}
               >
                 <Text style={[typography.overline, { color: colors.accentText }]}>
-                  MEANING & CONTEXT
+                  {t('fcMeaningContext')}
                 </Text>
                 <View style={styles.flashCenter}>
                   <Text
@@ -306,7 +309,7 @@ export function SwipeableFlashcardDeck({
       {/* Quick Binary Buttons (I Know / Need Review) */}
       <View style={styles.quickBinaryRow}>
         <Button
-          label="Need Review"
+          label={t('fcNeedReview')}
           variant="secondary"
           size="sm"
           onPress={() => advanceWithRating('again')}
@@ -314,7 +317,7 @@ export function SwipeableFlashcardDeck({
           fullWidth
         />
         <Button
-          label="I Know"
+          label={t('fcIKnow')}
           variant="accent"
           size="sm"
           leftIcon="check"
@@ -332,7 +335,7 @@ export function SwipeableFlashcardDeck({
             variant="subtle"
             onPress={() => advanceWithRating(act.rating)}
             style={styles.ratingCard}
-            accessibilityLabel={`Rate ${act.label}`}
+            accessibilityLabel={t(act.labelKey)}
           >
             <Text
               style={[
@@ -347,10 +350,10 @@ export function SwipeableFlashcardDeck({
                 },
               ]}
             >
-              {act.label}
+              {t(act.labelKey)}
             </Text>
             <Text style={[typography.caption, { color: colors.tertiaryText }]}>
-              {act.sublabel}
+              {act.sublabelKey ? t(act.sublabelKey) : act.sublabelText}
             </Text>
           </Card>
         ))}
@@ -359,7 +362,7 @@ export function SwipeableFlashcardDeck({
       {/* Previous / Next Navigation */}
       <View style={styles.navRow}>
         <Button
-          label="Previous"
+          label={t('fcPrevious')}
           variant="ghost"
           size="sm"
           leftIcon="chevronLeft"
@@ -370,13 +373,13 @@ export function SwipeableFlashcardDeck({
           }}
         />
         <Button
-          label={flipped ? 'Show Word' : 'Flip Card'}
+          label={flipped ? t('fcShowWord') : t('fcFlipCard')}
           variant="secondary"
           size="sm"
           onPress={() => setFlipped((f) => !f)}
         />
         <Button
-          label="Skip"
+          label={t('fcSkip')}
           variant="ghost"
           size="sm"
           rightIcon="chevronRight"

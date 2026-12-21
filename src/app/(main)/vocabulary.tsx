@@ -179,11 +179,13 @@ export default function VocabularyScreen() {
     accentRef.current = settings.pronunciationAccent;
   }, [categories, settings.pronunciationAccent, words]);
 
-  const bookCounts = useMemo(() => {
-    const map = new Map<number, number>();
+  const { bookCounts, bookMasteredCounts } = useMemo(() => {
+    const counts = new Map<number, number>();
+    const mastered = new Map<number, number>();
     const nameToId = new Map<string, number>();
     for (const c of categories) {
-      map.set(c.id, 0);
+      counts.set(c.id, 0);
+      mastered.set(c.id, 0);
       nameToId.set(c.name, c.id);
     }
     for (const w of words) {
@@ -192,10 +194,13 @@ export default function VocabularyScreen() {
         (w.categoryName ? nameToId.get(w.categoryName) : undefined) ??
         null;
       if (targetId !== null) {
-        map.set(targetId, (map.get(targetId) ?? 0) + 1);
+        counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
+        if (w.learningStatus === 'mastered') {
+          mastered.set(targetId, (mastered.get(targetId) ?? 0) + 1);
+        }
       }
     }
-    return map;
+    return { bookCounts: counts, bookMasteredCounts: mastered };
   }, [categories, words]);
 
   const openBookAllWords = useMemo(() => {
@@ -526,6 +531,7 @@ export default function VocabularyScreen() {
                 bookId={book.id}
                 title={book.name}
                 wordCount={bookCounts.get(book.id) ?? 0}
+                masteredCount={bookMasteredCounts.get(book.id) ?? 0}
                 wordsLabel={t('words')}
                 themeIndex={idx}
                 onPressBook={handleOpenBook}

@@ -26,7 +26,7 @@ import { LingoIcon } from '@/components/icons';
 import { getBookTheme } from '@/components/vocabulary/EditorialBookCard';
 import { useStudyState } from '@/context';
 import type { EditorialWordRecord } from '@/data/editorialStarterData';
-import { useAppHaptics } from '@/hooks';
+import { useAppHaptics, useResponsiveLayout } from '@/hooks';
 import { useI18n } from '@/i18n';
 import { speakEnglish } from '@/services/speech';
 import { FONT_FAMILIES, useTheme } from '@/theme';
@@ -132,6 +132,7 @@ function SpotlightBody({
 }) {
   const router = useRouter();
   const { colors, typography, radius, isDark, setThemeMode } = useTheme();
+  const { height: winHeight, isLandscape } = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const haptics = useAppHaptics();
   const { t } = useI18n();
@@ -331,12 +332,23 @@ function SpotlightBody({
               : '0px 26px 64px rgba(25, 22, 18, 0.24), 0px 0px 1px rgba(25, 22, 18, 0.08)',
           } as object);
 
+  const topPad = isLandscape
+    ? Math.max(insets.top, 8) + 10
+    : Math.max(insets.top, 24) + 34;
+  const maxResultsHeight = isLandscape
+    ? Math.max(140, winHeight - topPad - 104)
+    : 420;
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[
         styles.overlayRoot,
-        { paddingTop: Math.max(insets.top, 24) + 34 },
+        {
+          paddingTop: topPad,
+          paddingLeft: Math.max(insets.left, 16),
+          paddingRight: Math.max(insets.right, 16),
+        },
       ]}
     >
       {/* Dimmed Backdrop */}
@@ -434,7 +446,7 @@ function SpotlightBody({
         {/* Animated Results Container */}
         <Animated.View style={[styles.resultsWrap, resultsStyle]}>
           <ScrollView
-            style={styles.resultsScroll}
+            style={[styles.resultsScroll, { maxHeight: maxResultsHeight }]}
             contentContainerStyle={styles.resultsContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -667,6 +679,13 @@ export function SpotlightSearchModal({
       transparent
       animationType="none"
       statusBarTranslucent
+      supportedOrientations={[
+        'portrait',
+        'portrait-upside-down',
+        'landscape',
+        'landscape-left',
+        'landscape-right',
+      ]}
       onRequestClose={onClose}
     >
       <SpotlightBody

@@ -1,15 +1,21 @@
-import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  background,
+  Circle,
+  HStack,
+  RoundedRectangle,
+  Spacer,
+  Text,
+  VStack,
+} from '@expo/ui/swift-ui';
+import {
   containerBackground,
   font,
   foregroundStyle,
   frame,
   italic,
+  kerning,
   lineLimit,
   minimumScaleFactor,
-  padding,
-  shapes,
+  opacity,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
@@ -44,159 +50,218 @@ const WordOfTheDayLayout = (
 ) => {
   'widget';
 
-  const isDark = environment.colorScheme === 'dark';
-  const family = environment.widgetFamily ?? 'systemSmall';
+  const p = props ?? ({} as Partial<WordOfTheDayWidgetProps>);
+  const env = environment ?? ({} as WidgetEnvironment);
+  const isDark = env.colorScheme === 'dark';
+  const family = env.widgetFamily ?? 'systemSmall';
   const isSmall = family === 'systemSmall';
   const isLarge = family === 'systemLarge';
 
-  const bg = isDark ? '#1C1917' : '#F5F0E8';
-  const surface = isDark ? '#282420' : '#FFFCF7';
-  const primary = isDark ? '#F5EFE6' : '#191714';
-  const secondary = isDark ? '#B2A89C' : '#6F665C';
-  const accent = isDark ? '#EC9A5E' : '#C96D2E';
-  const softAccent = isDark ? '#38291E' : '#F6DDC7';
+  const bgGradient = isDark
+    ? {
+        type: 'linearGradient' as const,
+        colors: ['#251F1B', '#14110F'],
+        startPoint: { x: 0, y: 0 },
+        endPoint: { x: 1, y: 1 },
+      }
+    : {
+        type: 'linearGradient' as const,
+        colors: ['#FFFDF9', '#F2E5D3'],
+        startPoint: { x: 0, y: 0 },
+        endPoint: { x: 1, y: 1 },
+      };
 
-  const hasWord = Boolean(props.word);
-  const metaLine = [props.phonetic, props.partOfSpeech]
-    .filter(Boolean)
-    .join(' · ');
+  const primary = isDark ? '#F7F1E8' : '#1A1714';
+  const secondary = isDark ? '#A99F93' : '#746A5E';
+  const accent = isDark ? '#EC9A5E' : '#D97236';
+
+  const wordText = typeof p.word === 'string' ? p.word : '';
+  const phoneticText = typeof p.phonetic === 'string' ? p.phonetic : '';
+  const posText = typeof p.partOfSpeech === 'string' ? p.partOfSpeech : '';
+  const meaningText = typeof p.meaning === 'string' ? p.meaning : '';
+  const definitionText = typeof p.definition === 'string' ? p.definition : '';
+  const exampleText = typeof p.example === 'string' ? p.example : '';
+  const categoryText =
+    typeof p.categoryName === 'string' && p.categoryName
+      ? p.categoryName
+      : 'Lingo';
+  const emptyHintText =
+    typeof p.emptyHint === 'string' && p.emptyHint
+      ? p.emptyHint
+      : 'Open Lingo to add your first word';
+
+  const hasWord = Boolean(wordText);
+
+  if (!hasWord) {
+    return (
+      <VStack
+        alignment="leading"
+        spacing={8}
+        modifiers={[
+          containerBackground(bgGradient, 'widget'),
+          widgetURL('lingo://home'),
+        ]}
+      >
+        <HStack alignment="center" spacing={6}>
+          <Circle modifiers={[frame({ width: 6, height: 6 }), foregroundStyle(accent)]} />
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'bold' }),
+              kerning(1.2),
+              foregroundStyle(accent),
+            ]}
+          >
+            LINGO
+          </Text>
+          <Spacer />
+        </HStack>
+        <Spacer />
+        <Text
+          modifiers={[
+            font({ size: 15, weight: 'medium', design: 'serif' }),
+            foregroundStyle(secondary),
+            lineLimit(3),
+          ]}
+        >
+          {emptyHintText}
+        </Text>
+        <Spacer />
+      </VStack>
+    );
+  }
 
   return (
     <VStack
       alignment="leading"
-      spacing={isSmall ? 6 : 8}
+      spacing={0}
       modifiers={[
-        frame({ maxWidth: 9999, maxHeight: 9999, alignment: 'topLeading' }),
-        padding({ all: isSmall ? 2 : 4 }),
-        containerBackground(bg, 'widget'),
+        containerBackground(bgGradient, 'widget'),
         widgetURL('lingo://home'),
       ]}
     >
-      {/* Top Overline + Book Pill */}
+      {/* Minimal Editorial Masthead */}
       <HStack alignment="center" spacing={6}>
-        <Image
-          systemName="book.closed.fill"
-          size={11}
-          color={accent}
+        <Circle
+          modifiers={[frame({ width: 6, height: 6 }), foregroundStyle(accent)]}
         />
         <Text
           modifiers={[
             font({ size: 10, weight: 'bold' }),
+            kerning(1.1),
             foregroundStyle(accent),
             lineLimit(1),
           ]}
         >
-          {props.overlineLabel || 'WORD OF THE DAY'}
+          {categoryText.toUpperCase()}
         </Text>
         <Spacer />
-        {!isSmall && props.categoryName ? (
+        {!isSmall && posText ? (
           <Text
             modifiers={[
-              font({ size: 10, weight: 'semibold' }),
-              foregroundStyle(accent),
-              padding({ horizontal: 8, vertical: 3 }),
-              background(softAccent, shapes.capsule()),
+              font({ size: 11, design: 'serif' }),
+              italic(),
+              foregroundStyle(secondary),
               lineLimit(1),
             ]}
           >
-            {props.categoryName}
+            {posText}
           </Text>
         ) : null}
       </HStack>
 
-      {hasWord ? (
-        <>
-          <VStack alignment="leading" spacing={3}>
-            <Text
-              modifiers={[
-                font({
-                  size: isSmall ? 22 : isLarge ? 30 : 26,
-                  weight: 'bold',
-                  design: 'serif',
-                }),
-                foregroundStyle(primary),
-                lineLimit(1),
-                minimumScaleFactor(0.72),
-              ]}
-            >
-              {props.word}
-            </Text>
+      <Spacer />
 
-            {metaLine ? (
-              <Text
-                modifiers={[
-                  font({ size: isSmall ? 11 : 12, weight: 'regular' }),
-                  foregroundStyle(secondary),
-                  lineLimit(1),
-                ]}
-              >
-                {metaLine}
-              </Text>
-            ) : null}
-          </VStack>
+      {/* Hero Editorial Word + IPA */}
+      <VStack alignment="leading" spacing={3}>
+        <Text
+          modifiers={[
+            font({
+              size: isSmall ? 26 : isLarge ? 38 : 32,
+              weight: 'bold',
+              design: 'serif',
+            }),
+            foregroundStyle(primary),
+            lineLimit(1),
+            minimumScaleFactor(0.68),
+          ]}
+        >
+          {wordText}
+        </Text>
 
+        {phoneticText ? (
           <Text
             modifiers={[
-              font({ size: isSmall ? 13 : 15, weight: 'semibold' }),
-              foregroundStyle(primary),
-              lineLimit(isSmall ? 2 : 2),
+              font({ size: isSmall ? 11 : 13, weight: 'regular' }),
+              foregroundStyle(secondary),
+              lineLimit(1),
             ]}
           >
-            {props.meaning}
+            {isSmall && posText ? `${phoneticText} · ${posText}` : phoneticText}
           </Text>
+        ) : null}
+      </VStack>
 
-          {!isSmall && props.example ? (
-            <VStack
-              alignment="leading"
-              spacing={4}
+      {/* Signature Terracotta Editorial Accent Bar */}
+      <VStack alignment="leading" spacing={6} modifiers={[]}>
+        <RoundedRectangle
+          cornerRadius={2}
+          modifiers={[
+            frame({ width: 22, height: 2.5 }),
+            foregroundStyle(accent),
+            opacity(0.85),
+          ]}
+        />
+        <Text
+          modifiers={[
+            font({ size: isSmall ? 13 : isLarge ? 17 : 15, weight: 'semibold' }),
+            foregroundStyle(primary),
+            lineLimit(2),
+          ]}
+        >
+          {meaningText}
+        </Text>
+      </VStack>
+
+      {!isSmall && exampleText ? (
+        <>
+          <Spacer />
+          <HStack alignment="top" spacing={7}>
+            <RoundedRectangle
+              cornerRadius={1.5}
               modifiers={[
-                frame({ maxWidth: 9999, alignment: 'leading' }),
-                padding({ horizontal: 10, vertical: 8 }),
-                background(surface, shapes.roundedRectangle({ cornerRadius: 10 })),
+                frame({ width: 2, height: isLarge ? 36 : 26 }),
+                foregroundStyle(accent),
+                opacity(0.45),
               ]}
-            >
-              <Text
-                modifiers={[
-                  font({ size: 12, design: 'serif' }),
-                  italic(),
-                  foregroundStyle(secondary),
-                  lineLimit(isLarge ? 3 : 2),
-                ]}
-              >
-                {`“${props.example}”`}
-              </Text>
-            </VStack>
-          ) : null}
-
-          {isLarge && props.definition ? (
+            />
             <Text
               modifiers={[
-                font({ size: 13, weight: 'regular' }),
+                font({ size: isLarge ? 14 : 12, design: 'serif' }),
+                italic(),
                 foregroundStyle(secondary),
-                lineLimit(4),
+                lineLimit(isLarge ? 3 : 2),
               ]}
             >
-              {props.definition}
+              {exampleText}
             </Text>
-          ) : null}
-
-          <Spacer />
+          </HStack>
         </>
-      ) : (
+      ) : null}
+
+      {isLarge && definitionText ? (
         <>
           <Spacer />
           <Text
             modifiers={[
-              font({ size: 14, weight: 'medium', design: 'serif' }),
+              font({ size: 13, weight: 'regular' }),
               foregroundStyle(secondary),
               lineLimit(3),
             ]}
           >
-            {props.emptyHint}
+            {definitionText}
           </Text>
-          <Spacer />
         </>
-      )}
+      ) : null}
     </VStack>
   );
 };

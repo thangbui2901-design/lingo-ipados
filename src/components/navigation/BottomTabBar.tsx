@@ -14,10 +14,10 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { LingoIcon } from '@/components/icons';
 import { useAppHaptics } from '@/hooks';
+import { useI18n, type TranslationKey } from '@/i18n';
 import { useTheme } from '@/theme';
 import {
   MAIN_NAV_ITEMS,
@@ -31,80 +31,59 @@ export interface BottomTabBarProps {
 }
 
 const BOTTOM_TAB_ORDER: readonly MainRouteKey[] = [
+  'home',
   'vocabulary',
   'review',
-  'home',
   'progress',
   'settings',
 ];
 
+const NAV_LABEL_KEY: Record<MainRouteKey, TranslationKey> = {
+  home: 'navHome',
+  vocabulary: 'navVocabulary',
+  review: 'navReview',
+  progress: 'navProgress',
+  settings: 'navSettings',
+};
+
 const TAB_ITEMS = BOTTOM_TAB_ORDER.map((key) =>
   MAIN_NAV_ITEMS.find((item) => item.key === key && item.showInBottomTabs)
 ).filter((item): item is MainNavItemConfig => item !== undefined);
+
 const TAB_COUNT = TAB_ITEMS.length;
-
-const BAR_HEIGHT = 64;
-const TOP_OFFSET = 24;
-const TOTAL_HEIGHT = BAR_HEIGHT + TOP_OFFSET;
-const CORNER_R = 26;
-const CIRCLE_SIZE = 50;
-const CIRCLE_R = CIRCLE_SIZE / 2;
-const CRADLE_DEPTH = 31;
-const HALF_NOTCH = 44;
-const INNER_PAD_X = 12;
-
-const DOCK_SPRING = {
-  damping: 22,
-  stiffness: 290,
+const BAR_HEIGHT = 60;
+const INNER_PAD = 7;
+const PILL_HEIGHT = BAR_HEIGHT - INNER_PAD * 2;
+const PILL_SPRING = {
+  damping: 20,
+  stiffness: 280,
   mass: 0.72,
 } as const;
 
-/**
- * Builds ONE static wide dock ribbon with a concave cradle centered at `ribbonWidth / 2`.
- * Moving the notch across tabs is then a pure GPU `translateX` — ZERO SVG path
- * re-parsing, ZERO JS frame loops, locked 120fps on iPhone Expo Go & Web!
- */
-function buildStaticNotchRibbonPath(ribbonWidth: number): string {
-  const mid = ribbonWidth / 2;
-  const L = mid - HALF_NOTCH;
-  const R = mid + HALF_NOTCH;
-  const shoulderPull = 17;
-  const cradlePull = 26;
-
-  return [
-    `M 0 0`,
-    `L ${L} 0`,
-    `C ${L + shoulderPull} 0, ${mid - cradlePull} ${CRADLE_DEPTH}, ${mid} ${CRADLE_DEPTH}`,
-    `C ${mid + cradlePull} ${CRADLE_DEPTH}, ${R - shoulderPull} 0, ${R} 0`,
-    `L ${ribbonWidth} 0`,
-    `L ${ribbonWidth} ${BAR_HEIGHT}`,
-    `L 0 ${BAR_HEIGHT}`,
-    `Z`,
-  ].join(' ');
-}
-
-const DockSlotItem = React.memo(function DockSlotItem({
+const TabSlot = React.memo(function TabSlot({
   item,
   index,
   isActive,
+  label,
   animIndex,
+  activeColor,
   inactiveColor,
   onSelectItem,
 }: {
   item: MainNavItemConfig;
   index: number;
   isActive: boolean;
+  label: string;
   animIndex: SharedValue<number>;
+  activeColor: string;
   inactiveColor: string;
   onSelectItem: (item: MainNavItemConfig) => void;
 }) {
-  const iconAnimatedStyle = useAnimatedStyle(() => {
+  const iconAnimStyle = useAnimatedStyle(() => {
     const dist = Math.abs(animIndex.get() - index);
-    const raw = (dist - 0.18) / 0.45;
-    const opacity = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+    const proximity = dist >= 1 ? 0 : 1 - dist;
     return {
-      opacity,
-      transform: [{ scale: 0.86 + opacity * 0.14 }],
+      transform: [{ scale: 1 + proximity * 0.08 }],
     };
   });
 
@@ -113,21 +92,29 @@ const DockSlotItem = React.memo(function DockSlotItem({
       onPress={() => onSelectItem(item)}
       accessibilityRole="tab"
       accessibilityState={{ selected: isActive }}
-      accessibilityLabel={item.label}
-      style={styles.slotPressable}
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.slotPressable,
+        pressed && !isActive && styles.slotPressed,
+      ]}
     >
-      <Animated.View style={iconAnimatedStyle}>
+      <Animated.View style={iconAnimStyle}>
         <LingoIcon
           name={item.icon}
-          size={22}
-          color={inactiveColor}
-          strokeWidth={1.75}
+          size={isActive ? 22 : 21}
+          color={isActive ? activeColor : inactiveColor}
+          strokeWidth={isActive ? 2.15 : 1.75}
         />
       </Animated.View>
     </Pressable>
   );
 });
 
+/**
+ * Sleek Floating Capsule Dock with a 100% GPU-animated sliding Terracotta pill.
+ * Home is centered between Vocabulary/Review and Progress/Settings across both
+ * iPhone and iPad.
+ */
 export const BottomTabBar = React.memo(function BottomTabBar({
   activeRoute,
   onSelectRoute,
@@ -135,6 +122,7 @@ export const BottomTabBar = React.memo(function BottomTabBar({
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const haptics = useAppHaptics();
+  const { t } = useI18n();
 
   const targetIndex = Math.max(
     0,
@@ -143,12 +131,10 @@ export const BottomTabBar = React.memo(function BottomTabBar({
 
   const [barWidth, setBarWidth] = useState(0);
   const animIndex = useSharedValue(targetIndex);
-  const targetIndexShared = useSharedValue(targetIndex);
 
   useEffect(() => {
-    targetIndexShared.set(targetIndex);
-    animIndex.set(withSpring(targetIndex, DOCK_SPRING));
-  }, [animIndex, targetIndex, targetIndexShared]);
+    animIndex.set(withSpring(targetIndex, PILL_SPRING));
+  }, [animIndex, targetIndex]);
 
   const handleSelectSlot = useCallback(
     (item: MainNavItemConfig) => {
@@ -166,25 +152,30 @@ export const BottomTabBar = React.memo(function BottomTabBar({
     }
   };
 
-  const activeItem = TAB_ITEMS[targetIndex] ?? TAB_ITEMS[0];
-  // Dark mode → warm lifted mocha dock (gradient + rim light) that floats above
-  // the espresso canvas. Light mode → clean ivory-white dock on the warm canvas.
-  const dockFill = isDark ? 'url(#dockMochaGrad)' : '#FFFCF7';
-  const inactiveIconColor = isDark ? '#D2C7B9' : '#9A9086';
+  const innerWidth = Math.max(0, barWidth - INNER_PAD * 2);
+  const slotWidth = TAB_COUNT > 0 ? innerWidth / TAB_COUNT : 0;
+  const pillWidth = Math.max(48, Math.min(slotWidth - 4, 68));
+  const pillInsetX = (slotWidth - pillWidth) / 2;
 
-  const ribbonWidth = barWidth > 0 ? barWidth * 2 + 240 : 0;
-  const staticRibbonPath = useMemo(() => {
-    if (ribbonWidth <= 0) return '';
-    return buildStaticNotchRibbonPath(ribbonWidth);
-  }, [ribbonWidth]);
+  const pillAnimStyle = useAnimatedStyle(() => {
+    if (slotWidth <= 0) {
+      return { opacity: 0, transform: [{ translateX: 0 }] };
+    }
+    const pos = animIndex.get();
+    const x = INNER_PAD + pos * slotWidth + pillInsetX;
+    return {
+      opacity: 1,
+      transform: [{ translateX: x }],
+    };
+  }, [pillInsetX, slotWidth]);
 
   const dockShadow: ViewStyle = useMemo(() => {
     if (Platform.OS === 'ios') {
       return {
         shadowColor: isDark ? '#000000' : '#261D15',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: isDark ? 0.6 : 0.13,
-        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: isDark ? 0.56 : 0.12,
+        shadowRadius: 22,
       };
     }
     if (Platform.OS === 'android') {
@@ -192,57 +183,35 @@ export const BottomTabBar = React.memo(function BottomTabBar({
     }
     return {
       boxShadow: isDark
-        ? '0px 12px 30px rgba(0, 0, 0, 0.62)'
-        : '0px 10px 28px rgba(38, 29, 21, 0.13)',
+        ? '0px 14px 34px rgba(0, 0, 0, 0.58)'
+        : '0px 10px 28px rgba(38, 29, 21, 0.12)',
     } as ViewStyle;
   }, [isDark]);
 
-  const orbShadow: ViewStyle = useMemo(() => {
+  const pillShadow: ViewStyle = useMemo(() => {
     if (Platform.OS === 'ios') {
       return {
         shadowColor: colors.accent,
-        shadowOffset: { width: 0, height: 5 },
-        shadowOpacity: 0.35,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: isDark ? 0.42 : 0.32,
         shadowRadius: 10,
       };
     }
     if (Platform.OS === 'android') {
-      return { elevation: 8 };
+      return { elevation: 4 };
     }
     return {
-      boxShadow: '0px 6px 16px rgba(232, 139, 72, 0.38)',
+      boxShadow: isDark
+        ? '0px 6px 16px rgba(232, 139, 72, 0.36)'
+        : '0px 5px 14px rgba(232, 139, 72, 0.32)',
     } as ViewStyle;
-  }, [colors.accent]);
+  }, [colors.accent, isDark]);
 
-  // 100% GPU translateX for the pre-rasterized notch ribbon
-  const ribbonAnimStyle = useAnimatedStyle(() => {
-    const innerWidth = Math.max(1, barWidth - INNER_PAD_X * 2);
-    const slotWidth = innerWidth / TAB_COUNT;
-    const cx = INNER_PAD_X + slotWidth * (animIndex.get() + 0.5);
-    return {
-      transform: [{ translateX: cx - ribbonWidth / 2 }],
-    };
-  }, [barWidth, ribbonWidth]);
-
-  // 100% GPU transform for the elevated Terracotta active circle
-  const orbAnimStyle = useAnimatedStyle(() => {
-    const innerWidth = Math.max(1, barWidth - INNER_PAD_X * 2);
-    const slotWidth = innerWidth / TAB_COUNT;
-    const pos = animIndex.get();
-    const cx = INNER_PAD_X + slotWidth * (pos + 0.5);
-    const dist = Math.abs(targetIndexShared.get() - pos);
-    const dipY = dist * 2.8 > 4.5 ? 4.5 : dist * 2.8;
-    const scale = 1 - (dist * 0.04 > 0.07 ? 0.07 : dist * 0.04);
-
-    return {
-      transform: [
-        { translateX: cx - CIRCLE_R },
-        { translateY: TOP_OFFSET - CIRCLE_R + dipY },
-        { scale },
-      ],
-    };
-  }, [barWidth]);
-
+  const dockBg = isDark ? '#27231F' : '#FFFCF7';
+  const dockBorder = isDark
+    ? 'rgba(255, 240, 224, 0.11)'
+    : 'rgba(38, 29, 21, 0.08)';
+  const inactiveIconColor = isDark ? '#AFA59A' : '#8F857B';
   const bottomOffset = Math.max(insets.bottom, 12);
 
   return (
@@ -251,80 +220,50 @@ export const BottomTabBar = React.memo(function BottomTabBar({
         styles.outerHost,
         {
           bottom: bottomOffset,
-          paddingLeft: Math.max(insets.left, 16),
-          paddingRight: Math.max(insets.right, 16),
+          paddingLeft: Math.max(insets.left, 18),
+          paddingRight: Math.max(insets.right, 18),
         },
       ]}
       accessibilityRole="tablist"
       accessibilityLabel="Main navigation"
     >
-      <View onLayout={handleLayout} style={styles.dockWrapper}>
-        {barWidth > 0 && (
-          <>
-            {/* Rounded Shadowed Bar Frame with Clipped Sliding Notch Ribbon */}
-            <View style={[styles.barShadowHost, dockShadow]}>
-              <View style={styles.barClipMask}>
-                <Animated.View
-                  style={[
-                    styles.ribbonHost,
-                    { width: ribbonWidth },
-                    ribbonAnimStyle,
-                  ]}
-                >
-                  <Svg
-                    width={ribbonWidth}
-                    height={BAR_HEIGHT}
-                    viewBox={`0 0 ${ribbonWidth} ${BAR_HEIGHT}`}
-                  >
-                    <Defs>
-                      <LinearGradient id="dockMochaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0%" stopColor="#4A4038" />
-                        <Stop offset="100%" stopColor="#332C26" />
-                      </LinearGradient>
-                    </Defs>
-                    <Path
-                      d={staticRibbonPath}
-                      fill={dockFill}
-                      stroke={
-                        isDark
-                          ? 'rgba(255, 228, 200, 0.16)'
-                          : 'rgba(38, 29, 21, 0.06)'
-                      }
-                      strokeWidth={1.5}
-                    />
-                  </Svg>
-                </Animated.View>
-              </View>
-            </View>
-
-            {/* Elevated Floating Active Terracotta Orb */}
-            <Animated.View
-              style={[
-                styles.floatingOrb,
-                orbShadow,
-                { backgroundColor: colors.accent },
-                orbAnimStyle,
-              ]}
-            >
-              <LingoIcon
-                name={activeItem.icon}
-                size={22}
-                color="#FFFCF7"
-                strokeWidth={2.1}
-              />
-            </Animated.View>
-          </>
+      <View
+        onLayout={handleLayout}
+        style={[
+          styles.capsuleDock,
+          dockShadow,
+          {
+            backgroundColor: dockBg,
+            borderColor: dockBorder,
+          },
+        ]}
+      >
+        {/* Sliding Active Terracotta Capsule */}
+        {slotWidth > 0 && (
+          <Animated.View
+            style={[
+              styles.slidingPill,
+              pillShadow,
+              {
+                width: pillWidth,
+                backgroundColor: colors.accent,
+              },
+              pillAnimStyle,
+            ]}
+          />
         )}
 
         {/* Interactive Tab Slots */}
         <View style={styles.slotsRow}>
           {TAB_ITEMS.map((item, idx) => (
-            <DockSlotItem
+            <TabSlot
               key={item.key}
               item={item}
               index={idx}
               isActive={item.key === activeRoute}
+              label={t(NAV_LABEL_KEY[item.key])}
               animIndex={animIndex}
+              activeColor="#FFFCF7"
               inactiveColor={inactiveIconColor}
               onSelectItem={handleSelectSlot}
             />
@@ -344,55 +283,37 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
     zIndex: 40,
   },
-  dockWrapper: {
+  capsuleDock: {
     width: '100%',
-    maxWidth: 420,
-    height: TOTAL_HEIGHT,
+    maxWidth: 388,
+    height: BAR_HEIGHT,
+    borderRadius: BAR_HEIGHT / 2,
+    borderWidth: 1,
+    justifyContent: 'center',
     position: 'relative',
   },
-  barShadowHost: {
+  slidingPill: {
     position: 'absolute',
+    top: INNER_PAD - 1,
     left: 0,
-    right: 0,
-    top: TOP_OFFSET,
-    height: BAR_HEIGHT,
-    borderRadius: CORNER_R,
+    height: PILL_HEIGHT,
+    borderRadius: PILL_HEIGHT / 2,
     pointerEvents: 'none',
-  },
-  barClipMask: {
-    flex: 1,
-    borderRadius: CORNER_R,
-    overflow: 'hidden',
-  },
-  ribbonHost: {
-    height: BAR_HEIGHT,
-  },
-  floatingOrb: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE,
-    borderRadius: CIRCLE_R,
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-    zIndex: 3,
   },
   slotsRow: {
-    position: 'absolute',
-    left: INNER_PAD_X,
-    right: INNER_PAD_X,
-    top: TOP_OFFSET,
-    height: BAR_HEIGHT,
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 4,
+    paddingHorizontal: INNER_PAD,
   },
   slotPressable: {
     flex: 1,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  slotPressed: {
+    opacity: 0.65,
+    transform: [{ scale: 0.9 }],
   },
 });

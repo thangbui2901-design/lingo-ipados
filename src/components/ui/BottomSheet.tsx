@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -32,28 +33,57 @@ export interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-export function BottomSheet({
-  visible,
-  onClose,
+function AnimatedSheetBody({
+  onFinishClose,
   title,
   subtitle,
-  scrollable = true,
-  maxWidth = 580,
+  scrollable,
+  maxWidth,
   children,
-}: BottomSheetProps) {
+}: Omit<BottomSheetProps, 'visible' | 'onClose'> & {
+  onFinishClose: () => void;
+}) {
   const { colors, typography, radius, cardShadow } = useTheme();
   const { isTablet, height } = useResponsiveLayout();
   const insets = useSafeAreaInsets();
+
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    if (visible) {
-      progress.set(0);
-      progress.set(withSpring(1, MOTION.springSheet));
-    } else {
-      progress.set(withTiming(0, { duration: MOTION.durationFast }));
-    }
-  }, [progress, visible]);
+    progress.set(0);
+    progress.set(withSpring(1, MOTION.springSheet));
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, [progress]);
+
+  const animateClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    progress.set(
+      withTiming(0, {
+        duration: 205,
+        easing: Easing.in(Easing.cubic),
+      })
+    );
+    closeTimerRef.current = setTimeout(() => {
+      onFinishClose();
+    }, 210);
+  }, [onFinishClose, progress]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        animateClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [animateClose]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: progress.get(),
@@ -65,33 +95,36 @@ export function BottomSheet({
       return {
         opacity: p,
         transform: [
-          { scale: interpolate(p, [0, 1], [0.94, 1]) },
-          { translateY: interpolate(p, [0, 1], [14, 0]) },
+          { scale: interpolate(p, [0, 1], [0.93, 1]) },
+          { translateY: interpolate(p, [0, 1], [18, 0]) },
         ],
       };
     }
     return {
-      opacity: interpolate(p, [0, 0.25, 1], [0.6, 1, 1]),
-      transform: [{ translateY: interpolate(p, [0, 1], [72, 0]) }],
+      opacity: interpolate(p, [0, 0.25, 1], [0.35, 1, 1]),
+      transform: [{ translateY: interpolate(p, [0, 1], [100, 0]) }],
     };
-  });
+  }, [isTablet]);
 
   const maxSheetHeight = isTablet
-    ? Math.round(height * 0.85)
-    : Math.min(Math.round(height * 0.92), Math.max(420, height - insets.top - 12));
+    ? Math.round(height * 0.86)
+    : Math.min(Math.round(height * 0.92), Math.max(320, height - insets.top - 12));
   const bottomInsetPad = isTablet ? 20 : Math.max(insets.bottom, 16) + 12;
-
-  if (!visible) {
-    return null;
-  }
 
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose}
+      supportedOrientations={[
+        'portrait',
+        'portrait-upside-down',
+        'landscape',
+        'landscape-left',
+        'landscape-right',
+      ]}
+      onRequestClose={animateClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -109,7 +142,7 @@ export function BottomSheet({
         >
           <Pressable
             style={StyleSheet.absoluteFill}
-            onPress={onClose}
+            onPress={animateClose}
             accessibilityRole="button"
             accessibilityLabel="Dismiss sheet"
           />
@@ -180,7 +213,7 @@ export function BottomSheet({
                 icon="close"
                 size="sm"
                 variant="subtle"
-                onPress={onClose}
+                onPress={animateClose}
                 accessibilityLabel="Close sheet"
               />
             </View>
@@ -189,7 +222,10 @@ export function BottomSheet({
           {scrollable ? (
             <ScrollView
               style={styles.scrollView}
-              contentContainerStyle={[styles.body, { paddingBottom: bottomInsetPad }]}
+              contentContainerStyle={[
+                styles.body,
+                { paddingBottom: bottomInsetPad },
+              ]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               nestedScrollEnabled
@@ -204,6 +240,32 @@ export function BottomSheet({
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+export function BottomSheet({
+  visible,
+  onClose,
+  title,
+  subtitle,
+  scrollable = true,
+  maxWidth = 580,
+  children,
+}: BottomSheetProps) {
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <AnimatedSheetBody
+      onFinishClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      scrollable={scrollable}
+      maxWidth={maxWidth}
+    >
+      {children}
+    </AnimatedSheetBody>
   );
 }
 

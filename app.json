@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lingo",
     "slug": "lingo",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "lingo",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -79,7 +79,8 @@
                   "systemSmall",
                   "systemMedium",
                   "systemLarge"
-                ]
+                ],
+                "initialLayout": "src/widgets/WordOfTheDayWidget.tsx"
               }
             },
             {
@@ -90,7 +91,8 @@
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium"
-                ]
+                ],
+                "initialLayout": "src/widgets/DailyReviewWidget.tsx"
               }
             }
           ]

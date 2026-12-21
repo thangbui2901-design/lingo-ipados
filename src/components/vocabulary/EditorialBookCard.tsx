@@ -38,6 +38,7 @@ export interface EditorialBookCardProps {
   bookId?: number;
   title: string;
   wordCount: number;
+  masteredCount?: number;
   wordsLabel: string;
   themeIndex: number;
   onPress?: () => void;
@@ -83,6 +84,7 @@ export const EditorialBookCard = React.memo(function EditorialBookCard({
   bookId,
   title,
   wordCount,
+  masteredCount = 0,
   wordsLabel,
   themeIndex,
   onPress,
@@ -95,6 +97,8 @@ export const EditorialBookCard = React.memo(function EditorialBookCard({
   const haptics = useAppHaptics();
   const palette = getBookTheme(themeIndex);
   const bookShadow = isDark ? DARK_BOOK_SHADOW : LIGHT_BOOK_SHADOW;
+  const masteryPct =
+    wordCount > 0 ? Math.min(100, Math.round((masteredCount / wordCount) * 100)) : 0;
   const canDelete = Boolean(
     onDeletePress || (onDeleteBook && bookId !== undefined)
   );
@@ -140,9 +144,24 @@ export const EditorialBookCard = React.memo(function EditorialBookCard({
         <Text style={styles.bookTitle} numberOfLines={2}>
           {title}
         </Text>
-        <Text style={[styles.countText, { color: palette.accent }]}>
-          {wordCount} {wordsLabel}
-        </Text>
+        <View style={styles.bookFooter}>
+          <Text style={[styles.countText, { color: palette.accent }]}>
+            {wordCount} {wordsLabel}
+          </Text>
+          {wordCount > 0 && (
+            <View style={styles.masteryTrack}>
+              <View
+                style={[
+                  styles.masteryFill,
+                  {
+                    width: `${masteryPct}%`,
+                    backgroundColor: palette.accent,
+                  },
+                ]}
+              />
+            </View>
+          )}
+        </View>
       </Pressable>
 
       {/* Subtle Delete Folder Button */}
@@ -251,10 +270,23 @@ const styles = StyleSheet.create({
     color: '#FFFBF4',
     paddingRight: 22,
   },
+  bookFooter: {
+    gap: 7,
+  },
   countText: {
     fontSize: 12,
     fontWeight: '500',
-    opacity: 0.9,
+    opacity: 0.92,
+  },
+  masteryTrack: {
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 251, 244, 0.22)',
+    overflow: 'hidden',
+  },
+  masteryFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   deleteChip: {
     position: 'absolute',
