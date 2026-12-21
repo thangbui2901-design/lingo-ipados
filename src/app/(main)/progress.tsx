@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   rangeControl: {
-    minWidth: 204,
+    minWidth: 196,
   },
   openSummaryBand: {
     flexDirection: 'row',
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   chartSwitch: {
-    minWidth: 208,
+    minWidth: 186,
   },
   svgChartWrap: {
     width: '100%',

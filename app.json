@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lingo",
     "slug": "lingo",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "scheme": "lingo",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -73,12 +73,14 @@
             {
               "name": "WordOfTheDayWidget",
               "displayName": "Word of the Day",
-              "description": "See a vocabulary word with IPA, meaning, and example right on your Home Screen.",
+              "description": "See a vocabulary word with IPA, meaning, and example on your Home Screen and Lock Screen.",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
-                  "systemLarge"
+                  "systemLarge",
+                  "accessoryRectangular",
+                  "accessoryInline"
                 ],
                 "initialLayout": "src/widgets/WordOfTheDayWidget.tsx"
               }
@@ -86,18 +88,22 @@
             {
               "name": "DailyReviewWidget",
               "displayName": "Daily Review & Streak",
-              "description": "Track words due for review, your daily study goal, and your learning streak.",
+              "description": "Track words due for review, your daily study goal, and your learning streak on your Home Screen and Lock Screen.",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
                 ],
                 "initialLayout": "src/widgets/DailyReviewWidget.tsx"
               }
             }
           ]
         }
-      ]
+      ],
+      "./plugins/withDynamicWidgetAppGroup"
     ],
     "experiments": {
       "typedRoutes": true

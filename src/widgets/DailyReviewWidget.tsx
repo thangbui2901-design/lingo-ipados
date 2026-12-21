@@ -3,9 +3,11 @@ import {
   Gauge,
   HStack,
   Image,
+  Label,
   Spacer,
   Text,
   VStack,
+  ZStack,
 } from '@expo/ui/swift-ui';
 import {
   containerBackground,
@@ -66,6 +68,9 @@ const DailyReviewLayout = (
   const isDark = env.colorScheme === 'dark';
   const family = env.widgetFamily ?? 'systemSmall';
   const isSmall = family === 'systemSmall';
+  const isAccessoryInline = family === 'accessoryInline';
+  const isAccessoryCircular = family === 'accessoryCircular';
+  const isAccessoryRectangular = family === 'accessoryRectangular';
 
   const bgGradient = isDark
     ? {
@@ -104,6 +109,133 @@ const DailyReviewLayout = (
   const daysShort = p.daysShort || 'd';
   const minutesShort = p.minutesShort || 'm';
 
+  // Lock Screen: Single-line inline widget above the clock
+  if (isAccessoryInline) {
+    return (
+      <Label
+        title={`${dueCount} ${dueLabel} · ${streakDays}${daysShort}`}
+        systemImage="flame.fill"
+        modifiers={[
+          containerBackground('#00000000', 'widget'),
+          widgetURL('lingo://review'),
+        ]}
+      />
+    );
+  }
+
+  // Lock Screen: Circular gauge widget below the clock
+  if (isAccessoryCircular) {
+    return (
+      <ZStack
+        modifiers={[
+          containerBackground('#00000000', 'widget'),
+          widgetURL('lingo://review'),
+        ]}
+      >
+        <Gauge
+          value={progress}
+          min={0}
+          max={1}
+          modifiers={[gaugeStyle('circularCapacity')]}
+        >
+          <Text modifiers={[font({ size: 8 })]}>{''}</Text>
+        </Gauge>
+        <VStack alignment="center" spacing={0}>
+          <Text
+            modifiers={[
+              font({ size: 17, weight: 'bold', design: 'serif' }),
+              monospacedDigit(),
+              lineLimit(1),
+              minimumScaleFactor(0.72),
+            ]}
+          >
+            {`${dueCount}`}
+          </Text>
+          <Text
+            modifiers={[
+              font({ size: 8, weight: 'semibold' }),
+              monospacedDigit(),
+              opacity(0.78),
+              lineLimit(1),
+              minimumScaleFactor(0.75),
+            ]}
+          >
+            {`${todayMinutes}/${goal}${minutesShort}`}
+          </Text>
+        </VStack>
+      </ZStack>
+    );
+  }
+
+  // Lock Screen: Rectangular review & goal widget below the clock
+  if (isAccessoryRectangular) {
+    return (
+      <VStack
+        alignment="leading"
+        spacing={3}
+        modifiers={[
+          containerBackground('#00000000', 'widget'),
+          widgetURL('lingo://review'),
+        ]}
+      >
+        <HStack alignment="center" spacing={4}>
+          <Image systemName="flame.fill" size={11} />
+          <Text
+            modifiers={[
+              font({ size: 11, weight: 'bold' }),
+              monospacedDigit(),
+              lineLimit(1),
+            ]}
+          >
+            {`${streakDays}${daysShort}`}
+          </Text>
+          <Spacer />
+          <Text
+            modifiers={[
+              font({ size: 11, weight: 'semibold' }),
+              monospacedDigit(),
+              opacity(0.78),
+              lineLimit(1),
+            ]}
+          >
+            {`${todayMinutes}/${goal}${minutesShort}`}
+          </Text>
+        </HStack>
+
+        <HStack alignment="firstTextBaseline" spacing={5}>
+          <Text
+            modifiers={[
+              font({ size: 20, weight: 'bold', design: 'serif' }),
+              monospacedDigit(),
+              lineLimit(1),
+              minimumScaleFactor(0.78),
+            ]}
+          >
+            {`${dueCount}`}
+          </Text>
+          <Text
+            modifiers={[
+              font({ size: 12, weight: 'medium' }),
+              opacity(0.88),
+              lineLimit(1),
+            ]}
+          >
+            {dueLabel}
+          </Text>
+        </HStack>
+
+        <Gauge
+          value={progress}
+          min={0}
+          max={1}
+          modifiers={[gaugeStyle('linearCapacity')]}
+        >
+          <Text modifiers={[font({ size: 8 })]}>{''}</Text>
+        </Gauge>
+      </VStack>
+    );
+  }
+
   if (isSmall) {
     return (
       <VStack
@@ -116,25 +248,25 @@ const DailyReviewLayout = (
       >
         {/* Top Row: Circular Goal Ring + Streak Flame */}
         <HStack alignment="center">
-          <Gauge
-            value={progress}
-            min={0}
-            max={1}
-            currentValueLabel={
-              <Text
-                modifiers={[
-                  font({ size: 11, weight: 'bold' }),
-                  monospacedDigit(),
-                  foregroundStyle(primary),
-                ]}
-              >
-                {`${pct}%`}
-              </Text>
-            }
-            modifiers={[gaugeStyle('circularCapacity'), tint(accent)]}
-          >
-            <Text modifiers={[font({ size: 8 })]}>{minutesShort}</Text>
-          </Gauge>
+          <ZStack>
+            <Gauge
+              value={progress}
+              min={0}
+              max={1}
+              modifiers={[gaugeStyle('circularCapacity'), tint(accent)]}
+            >
+              <Text modifiers={[font({ size: 8 })]}>{''}</Text>
+            </Gauge>
+            <Text
+              modifiers={[
+                font({ size: 11, weight: 'bold' }),
+                monospacedDigit(),
+                foregroundStyle(primary),
+              ]}
+            >
+              {`${pct}%`}
+            </Text>
+          </ZStack>
 
           <Spacer />
 
@@ -193,29 +325,29 @@ const DailyReviewLayout = (
     >
       {/* Left: Prominent Apple-Style Circular Goal Ring */}
       <VStack alignment="center" spacing={10}>
-        <Gauge
-          value={progress}
-          min={0}
-          max={1}
-          currentValueLabel={
-            <Text
-              modifiers={[
-                font({ size: 13, weight: 'bold' }),
-                monospacedDigit(),
-                foregroundStyle(primary),
-              ]}
-            >
-              {`${pct}%`}
-            </Text>
-          }
-          modifiers={[
-            gaugeStyle('circularCapacity'),
-            tint(accent),
-            scaleEffect(1.32),
-          ]}
-        >
-          <Text modifiers={[font({ size: 8 })]}>{minutesShort}</Text>
-        </Gauge>
+        <ZStack>
+          <Gauge
+            value={progress}
+            min={0}
+            max={1}
+            modifiers={[
+              gaugeStyle('circularCapacity'),
+              tint(accent),
+              scaleEffect(1.32),
+            ]}
+          >
+            <Text modifiers={[font({ size: 8 })]}>{''}</Text>
+          </Gauge>
+          <Text
+            modifiers={[
+              font({ size: 15, weight: 'bold' }),
+              monospacedDigit(),
+              foregroundStyle(primary),
+            ]}
+          >
+            {`${pct}%`}
+          </Text>
+        </ZStack>
         <Text
           modifiers={[
             font({ size: 11, weight: 'semibold' }),

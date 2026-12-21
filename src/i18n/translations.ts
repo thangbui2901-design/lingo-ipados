@@ -464,8 +464,8 @@ const VI: Record<TranslationKey, string> = {
 
   // Progress
   progressTitle: 'Tiến độ',
-  range7d: '7 ngày',
-  range30d: '30 ngày',
+  range7d: '7N',
+  range30d: '30N',
   rangeAll: 'Tất cả',
   totalWords: 'Tổng số từ',
   due: 'Cần ôn',
@@ -475,9 +475,9 @@ const VI: Record<TranslationKey, string> = {
   activeDays: 'Ngày liên tiếp',
   dailyAvg: 'TB mỗi ngày',
   today: 'Hôm nay',
-  studyTime: 'Thời gian học',
+  studyTime: 'Thời gian',
   minutesPerDaySub: 'Số phút mỗi ngày',
-  wordsPracticed: 'Từ đã luyện tập',
+  wordsPracticed: 'Đã ôn',
   cumulativeReviews: 'Tổng số từ đã ôn',
   mastery: 'Độ thành thạo',
   byTopic: 'Theo cuốn sổ',

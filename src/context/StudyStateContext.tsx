@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 
 import {
   DAILY_QUOTES,
@@ -286,13 +287,8 @@ export function StudyStateProvider({ children }: { children: React.ReactNode }) 
       (w) => w.learningStatus !== 'mastered' && !recentlyReviewedIds.has(w.id)
     );
     const pool = freshPool.length > 0 ? freshPool : words;
-    const hasActivity = reviewHistory.length > 0 || studySessions.length > 0;
-    if (!hasActivity) {
-      const serenity = pool.find((w) => w.word.toLowerCase() === 'serenity');
-      if (serenity) return serenity;
-    }
     return pool[dayOfYearSeed % pool.length];
-  }, [dayOfYearSeed, reviewHistory, studySessions.length, todayStartMs, words]);
+  }, [dayOfYearSeed, reviewHistory, todayStartMs, words]);
 
   const recordStudySession = useCallback(
     (
@@ -652,22 +648,31 @@ export function StudyStateProvider({ children }: { children: React.ReactNode }) 
     };
   }, [words]);
 
-  // Keep iOS Home Screen Widgets synchronized whenever study data changes (no-op on Expo Go / Web)
+  // Keep iOS Home Screen Widgets synchronized whenever study data changes or app backgrounds
   useEffect(() => {
     if (!isReady) return;
+    const payload = {
+      words,
+      wordOfTheDay,
+      dueCount: reviewDueCount,
+      streakDays: currentStreakDays,
+      masteredCount,
+      todayMinutes: sessionMinutesStudied,
+      dailyGoalMinutes: settings.dailyGoal,
+      appLanguage: settings.appLanguage,
+    };
     const timer = setTimeout(() => {
-      syncHomeScreenWidgets({
-        words,
-        wordOfTheDay,
-        dueCount: reviewDueCount,
-        streakDays: currentStreakDays,
-        masteredCount,
-        todayMinutes: sessionMinutesStudied,
-        dailyGoalMinutes: settings.dailyGoal,
-        appLanguage: settings.appLanguage,
-      });
-    }, 400);
-    return () => clearTimeout(timer);
+      syncHomeScreenWidgets(payload);
+    }, 350);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        syncHomeScreenWidgets(payload, { force: true });
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [
     currentStreakDays,
     isReady,

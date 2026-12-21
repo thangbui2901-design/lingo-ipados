@@ -125,7 +125,10 @@ function toReviewWidgetProps(payload: WidgetSyncPayload): DailyReviewWidgetProps
  * - DailyReviewWidget: updates live due words, streak, mastered count & daily goal
  * No-ops safely on Expo Go, Web, and Android.
  */
-export function syncHomeScreenWidgets(payload: WidgetSyncPayload): void {
+export function syncHomeScreenWidgets(
+  payload: WidgetSyncPayload,
+  options?: { force?: boolean }
+): void {
   const widgets = getNativeWidgets();
   if (!widgets) return;
 
@@ -142,11 +145,11 @@ export function syncHomeScreenWidgets(payload: WidgetSyncPayload): void {
     lang: payload.appLanguage,
   });
 
-  if (signature === lastSyncSignature) return;
+  if (!options?.force && signature === lastSyncSignature) return;
   lastSyncSignature = signature;
 
   try {
-    // 1. Word of the Day Widget — rotate through up to 6 words across the next 24 hours
+    // 1. Word of the Day Widget — rotate through up to 12 words (every 1 hour)
     if (payload.words.length === 0 || !payload.wordOfTheDay) {
       widgets.wordWidget.updateSnapshot(
         toWordWidgetProps(null, payload.appLanguage)
@@ -155,12 +158,12 @@ export function syncHomeScreenWidgets(payload: WidgetSyncPayload): void {
       const rotationPool: EditorialWordRecord[] = [
         payload.wordOfTheDay,
         ...payload.words.filter((w) => w.id !== payload.wordOfTheDay?.id),
-      ].slice(0, 6);
+      ].slice(0, 12);
 
       const now = Date.now();
-      const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+      const ONE_HOUR_MS = 60 * 60 * 1000;
       const entries = rotationPool.map((item, idx) => ({
-        date: new Date(now + idx * FOUR_HOURS_MS),
+        date: new Date(now + idx * ONE_HOUR_MS),
         props: toWordWidgetProps(item, payload.appLanguage),
       }));
       widgets.wordWidget.updateTimeline(entries);

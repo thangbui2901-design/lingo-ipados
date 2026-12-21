@@ -1,6 +1,8 @@
 import {
   Circle,
   HStack,
+  Image,
+  Label,
   RoundedRectangle,
   Spacer,
   Text,
@@ -56,6 +58,8 @@ const WordOfTheDayLayout = (
   const family = env.widgetFamily ?? 'systemSmall';
   const isSmall = family === 'systemSmall';
   const isLarge = family === 'systemLarge';
+  const isAccessoryInline = family === 'accessoryInline';
+  const isAccessoryRectangular = family === 'accessoryRectangular';
 
   const bgGradient = isDark
     ? {
@@ -91,6 +95,100 @@ const WordOfTheDayLayout = (
       : 'Open Lingo to add your first word';
 
   const hasWord = Boolean(wordText);
+
+  // Lock Screen: Single-line inline widget above the clock
+  if (isAccessoryInline) {
+    const inlineText = hasWord
+      ? meaningText
+        ? `${wordText} · ${meaningText}`
+        : wordText
+      : 'Lingo';
+    return (
+      <Label
+        title={inlineText}
+        systemImage="book.closed.fill"
+        modifiers={[
+          containerBackground('#00000000', 'widget'),
+          widgetURL('lingo://home'),
+        ]}
+      />
+    );
+  }
+
+  // Lock Screen: Rectangular widget below the clock
+  if (isAccessoryRectangular) {
+    if (!hasWord) {
+      return (
+        <VStack
+          alignment="leading"
+          spacing={3}
+          modifiers={[
+            containerBackground('#00000000', 'widget'),
+            widgetURL('lingo://home'),
+          ]}
+        >
+          <HStack alignment="center" spacing={4}>
+            <Image systemName="book.closed.fill" size={11} />
+            <Text modifiers={[font({ size: 11, weight: 'bold' }), kerning(0.8)]}>
+              LINGO
+            </Text>
+          </HStack>
+          <Text
+            modifiers={[
+              font({ size: 12, weight: 'regular' }),
+              opacity(0.8),
+              lineLimit(2),
+            ]}
+          >
+            {emptyHintText}
+          </Text>
+        </VStack>
+      );
+    }
+
+    return (
+      <VStack
+        alignment="leading"
+        spacing={2}
+        modifiers={[
+          containerBackground('#00000000', 'widget'),
+          widgetURL('lingo://home'),
+        ]}
+      >
+        <HStack alignment="firstTextBaseline" spacing={5}>
+          <Text
+            modifiers={[
+              font({ size: 16, weight: 'bold', design: 'serif' }),
+              lineLimit(1),
+              minimumScaleFactor(0.75),
+            ]}
+          >
+            {wordText}
+          </Text>
+          {phoneticText ? (
+            <Text
+              modifiers={[
+                font({ size: 10, weight: 'regular' }),
+                opacity(0.75),
+                lineLimit(1),
+              ]}
+            >
+              {phoneticText}
+            </Text>
+          ) : null}
+        </HStack>
+        <Text
+          modifiers={[
+            font({ size: 13, weight: 'medium' }),
+            opacity(0.9),
+            lineLimit(2),
+          ]}
+        >
+          {meaningText || definitionText}
+        </Text>
+      </VStack>
+    );
+  }
 
   if (!hasWord) {
     return (
