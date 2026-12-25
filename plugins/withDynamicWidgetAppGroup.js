@@ -108,20 +108,54 @@ public enum WidgetsStorage {
 }
 `;
 
+const UTILS_FALLBACK_TARGET = `  guard let timeline = WidgetsStorage.getArray(forKey: "__expo_widgets_\\(name)_timeline") else {
+    return [WidgetsTimelineEntry(date: Date(), name: name, props: WidgetsLayoutRegistry.initialProps(for: name), entryIndex: nil)]
+  }`;
+
+const UTILS_FALLBACK_PATCHED = `  guard let timeline = WidgetsStorage.getArray(forKey: "__expo_widgets_\\(name)_timeline"), !timeline.isEmpty else {
+    let baseProps = WidgetsLayoutRegistry.initialProps(for: name)
+    if name == "WordOfTheDayWidget" {
+      let now = Date()
+      let hourStart = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
+      return (0..<24).map { offset in
+        let entryDate = hourStart.addingTimeInterval(Double(offset) * 3600)
+        return WidgetsTimelineEntry(date: entryDate, name: name, props: baseProps, entryIndex: offset)
+      }
+    }
+    return [WidgetsTimelineEntry(date: Date(), name: name, props: baseProps, entryIndex: nil)]
+  }`;
+
 function withDynamicWidgetAppGroup(config) {
   return withDangerousMod(config, [
     'ios',
     async (modConfig) => {
-      const targetFile = path.join(
+      const expoWidgetsIos = path.join(
         modConfig.modRequest.projectRoot,
         'node_modules',
         'expo-widgets',
-        'ios',
-        'WidgetsStorage.swift'
+        'ios'
       );
-      if (fs.existsSync(targetFile)) {
-        fs.writeFileSync(targetFile, PATCHED_WIDGETS_STORAGE_SWIFT, 'utf8');
+
+      const storageFile = path.join(expoWidgetsIos, 'WidgetsStorage.swift');
+      if (fs.existsSync(storageFile)) {
+        fs.writeFileSync(storageFile, PATCHED_WIDGETS_STORAGE_SWIFT, 'utf8');
       }
+
+      const utilsFile = path.join(expoWidgetsIos, 'Widgets', 'Utils.swift');
+      if (fs.existsSync(utilsFile)) {
+        const utilsContent = fs.readFileSync(utilsFile, 'utf8');
+        if (
+          !utilsContent.includes('Calendar.current.dateInterval(of: .hour') &&
+          utilsContent.includes(UTILS_FALLBACK_TARGET)
+        ) {
+          fs.writeFileSync(
+            utilsFile,
+            utilsContent.replace(UTILS_FALLBACK_TARGET, UTILS_FALLBACK_PATCHED),
+            'utf8'
+          );
+        }
+      }
+
       return modConfig;
     },
   ]);

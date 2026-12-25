@@ -83,6 +83,7 @@ function toWordWidgetProps(
       emptyHint: isVi
         ? 'Mở Lingo để thêm từ vựng đầu tiên'
         : 'Open Lingo to add your first word',
+      isSynced: true,
     };
   }
   return {
@@ -97,6 +98,7 @@ function toWordWidgetProps(
     emptyHint: isVi
       ? 'Mở Lingo để thêm từ vựng đầu tiên'
       : 'Open Lingo to add your first word',
+    isSynced: true,
   };
 }
 
